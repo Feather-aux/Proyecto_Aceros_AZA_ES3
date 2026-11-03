@@ -11,7 +11,6 @@ from django.db import models
 class Rol(models.Model):
     """Catálogo de roles del sistema (RF-04). Son 3 registros fijos."""
     
-
     # Constantes para no escribir el texto "a mano" en el resto del código.
     OPERADOR = "Operador"
     SUPERVISOR = "Supervisor"
