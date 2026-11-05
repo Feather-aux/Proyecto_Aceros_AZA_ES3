@@ -117,7 +117,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'es-cl'
 
 TIME_ZONE = 'America/Santiago'
 
@@ -131,7 +131,7 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
-STATICFILES_DIR = [os.path.join(BASE_DIR, 'static')]
+STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
 
 
 # Email
@@ -142,3 +142,10 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+   # --- Acceso y sesión ---
+LOGIN_URL = "login"                 # a dónde envía @login_required a quien no ha iniciado sesión
+SESSION_COOKIE_AGE = 30 * 60        # la sesión expira tras 30 min sin actividad (supuesto: ES2 dice "configurable")
+SESSION_SAVE_EVERY_REQUEST = True   # cada petición renueva el plazo: expiración por inactividad
+SESSION_COOKIE_SECURE = not DEBUG   # la cookie solo viaja por HTTPS fuera de desarrollo
+CSRF_COOKIE_SECURE = not DEBUG

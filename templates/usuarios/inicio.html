@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block titulo %}Inicio · Aceros AZA{% endblock %}
+
+{% block contenido %}
+<main class="container py-5">
+  <h1 class="h3">Bienvenido, {{ user.nombre_completo }}</h1>
+  <p>Rol: <strong>{{ user.rol.nombre }}</strong></p>
+
+  <form method="post" action="{% url 'logout' %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-secondary">Cerrar sesión</button>
+  </form>
+</main>
+{% endblock %}
