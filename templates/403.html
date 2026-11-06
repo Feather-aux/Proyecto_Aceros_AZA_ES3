@@ -1,0 +1,9 @@
+{% extends "layout/app.html" %}
+
+{% block titulo %}Acceso no autorizado · Aceros AZA{% endblock %}
+
+{% block pagina %}
+<h1 class="h4">Acceso no autorizado</h1>
+<p>Tu rol no tiene permiso para ver esta página.</p>
+<a class="btn btn-outline-secondary" href="{% url 'inicio' %}">Volver al inicio</a>
+{% endblock %}

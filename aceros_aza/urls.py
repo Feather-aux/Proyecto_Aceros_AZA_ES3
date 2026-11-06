@@ -18,4 +18,6 @@ from django.urls import include, path
 
 urlpatterns = [
     path("", include("usuarios.urls")),
+    path("monitoreo/", include("monitoreo.urls")),
+    path("alertas/", include("alertas.urls")),
 ]

@@ -45,6 +45,9 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'usuarios',
+    'alertas',
+    'monitoreo',
+    'provisorio', #temporal
 ]
 
 # Modelo de usuario propio: debe definirse ANTES de la primera migración.

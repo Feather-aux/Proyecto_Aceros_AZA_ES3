@@ -1,0 +1,85 @@
+/* Refresco automático del monitoreo en curso (RF-11, RNF-05).
+ * Consulta el último resultado cada N ms. Si falla, conserva el último dato
+ * mostrado y avisa "Sin conexión" (flujo de excepción de CU-03).
+ * Usa textContent (no innerHTML): los datos nunca se interpretan como HTML.
+ */
+(function () {
+  "use strict";
+  var panel = document.getElementById("panel-monitoreo");
+  if (!panel) { return; }
+
+  var url = panel.dataset.url;
+  var cada = Number(panel.dataset.cada) || 3000;
+  var estadoConexion = document.getElementById("estado-conexion");
+  var bloqueDatos = document.getElementById("bloque-datos");
+  var bloqueVacio = document.getElementById("bloque-vacio");
+  var banner = document.getElementById("alerta-banner");
+
+  function campo(nombre) { return panel.querySelector('[data-campo="' + nombre + '"]'); }
+  function texto(nombre, valor) { var el = campo(nombre); if (el) { el.textContent = valor; } }
+
+  function dibujar(d) {
+    if (!d.hay_datos) {
+      bloqueDatos.hidden = true;
+      bloqueVacio.hidden = false;
+      banner.hidden = true;
+      return;
+    }
+    bloqueVacio.hidden = true;
+    bloqueDatos.hidden = false;
+    texto("angulo", d.angulo);
+    texto("estado", d.estado_texto);
+    campo("estado").className = "badge fs-6 text-bg-" + d.clase_estado;
+    texto("fecha", d.fecha);
+    texto("hora", d.hora);
+    texto("lote", d.lote);
+    texto("batch", d.batch);
+    texto("receta", d.receta);
+    texto("limites", d.limites);
+    campo("detalle").setAttribute("href", d.url_detalle);
+    if (d.alerta) {
+      banner.className = "alert alert-" + d.alerta.clase;
+      texto("alerta_titulo", d.alerta.titulo + ". ");
+      texto("alerta_mensaje", d.alerta.mensaje);
+      banner.hidden = false;
+    } else {
+      banner.hidden = true;
+    }
+  }
+
+  function aviso(mensaje, clase) {
+    estadoConexion.textContent = mensaje;
+    estadoConexion.className = "small mt-2 mb-0 " + clase;
+  }
+
+  function ciclo() {
+    var control = new AbortController();
+    var limite = setTimeout(function () { control.abort(); }, cada);
+    fetch(url, {
+      headers: { "Accept": "application/json" },
+      cache: "no-store",
+      credentials: "same-origin",
+      signal: control.signal
+    }).then(function (respuesta) {
+      clearTimeout(limite);
+      if (respuesta.redirected || respuesta.status === 401 || respuesta.status === 403) {
+        aviso("La sesión expiró. Vuelve a iniciar sesión para seguir actualizando.", "text-danger");
+        return null;  // se detiene el refresco
+      }
+      if (!respuesta.ok) { throw new Error("HTTP " + respuesta.status); }
+      return respuesta.json().then(function (datos) {
+        dibujar(datos);
+        aviso("Actualizado a las " + new Date().toLocaleTimeString("es-CL") + ".", "text-muted");
+        return true;
+      });
+    }).catch(function () {
+      clearTimeout(limite);
+      aviso("Sin conexión: se muestra el último dato recibido.", "text-danger");
+      return true;
+    }).then(function (seguir) {
+      if (seguir) { setTimeout(ciclo, cada); }
+    });
+  }
+
+  setTimeout(ciclo, cada);
+})();
