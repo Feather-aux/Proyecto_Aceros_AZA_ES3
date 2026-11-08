@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     'alertas',
     'monitoreo',
     'provisorio', #temporal
+    'inspecciones',
 ]
 
 # Modelo de usuario propio: debe definirse ANTES de la primera migración.
