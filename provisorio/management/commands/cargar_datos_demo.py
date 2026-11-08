@@ -16,8 +16,9 @@ from django.db import transaction
 from django.utils import timezone
 
 from alertas.models import Alerta
-from alertas.reglas import APROBADO, RECHAZADO, SIN_RECETA
 from alertas.servicios import AlertaService
+from inspecciones.models import EstadoInspeccion
+from inspecciones.servicios_ingesta import calcular_estado
 from provisorio.models import Batch, Inspeccion, Lote, Receta
 from usuarios.models import Rol, Usuario
 
@@ -53,6 +54,7 @@ class Command(BaseCommand):
         batches = [Batch.objects.create(lote=l, codigo_externo=f"B-{n:03d}")
                    for n, l in enumerate(lotes, start=1)]
 
+        estados = {e.nombre: e for e in EstadoInspeccion.objects.all()}
         azar = random.Random(7)
         umbral = AlertaService.obtener_umbral()
         ahora = timezone.now()
@@ -61,13 +63,11 @@ class Command(BaseCommand):
             batch = batches[lotes.index(lote)]
             receta = lote.receta
             angulo = Decimal(str(round(azar.gauss((float(receta.limite_min) + float(receta.limite_max)) / 2, 8), 2)))
-            sin_receta = i % 17 == 16
-            if sin_receta:
-                estado, receta_aplicada, lmin, lmax, umb = SIN_RECETA, None, None, None, None
+            if i % 17 == 16:  # cada tanto, una inspección sin receta habilitada
+                receta_aplicada, lmin, lmax, umb = None, None, None, None
             else:
-                ok = receta.limite_min <= angulo <= receta.limite_max
-                estado = APROBADO if ok else RECHAZADO
                 receta_aplicada, lmin, lmax, umb = receta, receta.limite_min, receta.limite_max, umbral
+            estado = estados[calcular_estado(angulo, lmin, lmax)]
             inspeccion = Inspeccion.objects.create(
                 batch=batch, id_externo=f"CAP-{i + 1:04d}", receta=receta_aplicada,
                 angulo=angulo, estado=estado,

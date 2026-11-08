@@ -1,10 +1,6 @@
 from django import forms
 
-from alertas.reglas import APROBADO, RECHAZADO, SIN_RECETA
-
 from . import selectores
-
-ESTADOS = [(APROBADO, "Aprobado"), (RECHAZADO, "Rechazado"), (SIN_RECETA, "Sin Receta")]
 
 
 class FiltroHistorialForm(forms.Form):
@@ -24,13 +20,16 @@ class FiltroHistorialForm(forms.Form):
     receta = forms.ModelChoiceField(
         label="Receta", required=False, empty_label="Todas", queryset=None
     )
-    estado = forms.ChoiceField(label="Estado", required=False, choices=[("", "Todos")] + ESTADOS)
+    estado = forms.ModelChoiceField(
+        label="Estado", required=False, empty_label="Todos", queryset=None
+    )
     solo_turno = forms.BooleanField(label="Solo el turno actual", required=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["lote"].queryset = selectores.todos_los_lotes()
         self.fields["receta"].queryset = selectores.todas_las_recetas()
+        self.fields["estado"].queryset = selectores.todos_los_estados()
         for nombre, campo in self.fields.items():
             clase = "form-check-input" if nombre == "solo_turno" else "form-control"
             if nombre in ("lote", "receta", "estado"):

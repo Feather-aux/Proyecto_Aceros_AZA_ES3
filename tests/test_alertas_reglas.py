@@ -7,6 +7,7 @@ from decimal import Decimal
 
 import pytest
 
+from inspecciones.servicios_ingesta import calcular_estado
 from alertas.reglas import (
     ADVERTENCIA,
     APROBADO,
@@ -69,3 +70,23 @@ def test_umbral_valido(entrada, esperado):
 def test_umbral_invalido(entrada):
     with pytest.raises(ValueError):
         validar_umbral(entrada)
+
+
+# ---------- Integración con calcular_estado() de inspecciones ----------
+
+@pytest.mark.parametrize("angulo, esperada", [
+    ("195.00", CRITICA),      # rechazado
+    ("189.00", ADVERTENCIA),  # aprobado, a 1° del límite
+    ("170.00", ADVERTENCIA),  # borde inclusivo: aprobado y pegado al límite
+    ("180.00", None),         # aprobado, lejos de los límites
+])
+def test_el_estado_calculado_alimenta_las_alertas(angulo, esperada):
+    angulo = Decimal(angulo)
+    estado = calcular_estado(angulo, Decimal("170"), Decimal("190"))
+    assert severidad_alerta(estado, angulo, 170, 190, Decimal("2")) == esperada
+
+
+def test_inspeccion_sin_limites_no_genera_alerta():
+    estado = calcular_estado(Decimal("183"))
+    assert estado == SIN_RECETA
+    assert severidad_alerta(estado, Decimal("183"), None, None, None) is None

@@ -68,7 +68,7 @@ class AlertaService:
         """Crea la alerta que corresponda a la inspección (o None). Es idempotente."""
         # CAMPOS DE INSPECCION (ajustar aquí si Tomás usa otros nombres)
         severidad = severidad_alerta(
-            inspeccion.estado,
+            inspeccion.estado.nombre,
             inspeccion.angulo,
             inspeccion.limite_min_aplicado,
             inspeccion.limite_max_aplicado,

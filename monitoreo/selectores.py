@@ -6,13 +6,13 @@ de Inspeccion, Batch, Lote y Receta. Si Tomás usa otros, se ajustan en estos ar
 
 from alertas.models import Alerta
 
-from .origen import Inspeccion, Lote, Receta
+from .origen import EstadoInspeccion, Inspeccion, Lote, Receta
 
 ABIERTO = Lote.Estado.ABIERTO  # CAMPOS DE INSPECCION
 
 
 def _base():
-    return Inspeccion.objects.select_related("batch__lote", "receta", "alerta")
+    return Inspeccion.objects.select_related("batch__lote", "receta", "estado", "alerta")
 
 
 def lotes_abiertos():
@@ -21,6 +21,10 @@ def lotes_abiertos():
 
 def todos_los_lotes():
     return Lote.objects.order_by("codigo")
+
+
+def todos_los_estados():
+    return EstadoInspeccion.objects.order_by("id")
 
 
 def todas_las_recetas():
@@ -50,7 +54,7 @@ def historial(*, desde=None, hasta=None, lote=None, receta=None, estado=None, ra
         consulta = consulta.filter(batch__lote=lote)
     if receta:
         consulta = consulta.filter(receta=receta)
-    if estado:
+    if estado:  # un EstadoInspeccion
         consulta = consulta.filter(estado=estado)
     if rango:
         consulta = consulta.filter(capturada_en__gte=rango[0], capturada_en__lt=rango[1])

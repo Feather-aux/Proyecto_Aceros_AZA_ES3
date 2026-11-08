@@ -8,8 +8,9 @@ from decimal import Decimal
 
 from django.utils import timezone
 
-from alertas.reglas import APROBADO, RECHAZADO, SIN_RECETA
 from alertas.servicios import AlertaService
+from inspecciones.models import EstadoInspeccion
+from inspecciones.servicios_ingesta import calcular_estado
 from provisorio.models import Batch, Inspeccion, Lote, Receta
 from usuarios.models import Rol, Usuario
 
@@ -37,10 +38,11 @@ def crear_inspeccion(batch, angulo, *, minutos_atras=0, con_receta=True, id_exte
     receta = batch.lote.receta
     angulo = Decimal(str(angulo))
     if con_receta:
-        estado = APROBADO if receta.limite_min <= angulo <= receta.limite_max else RECHAZADO
         limites = (receta.limite_min, receta.limite_max, AlertaService.obtener_umbral())
     else:
-        receta, estado, limites = None, SIN_RECETA, (None, None, None)
+        receta, limites = None, (None, None, None)
+    # El estado lo decide la función real de ingesta y se guarda como registro del catálogo.
+    estado = EstadoInspeccion.objects.get(nombre=calcular_estado(angulo, limites[0], limites[1]))
     n = Inspeccion.objects.count() + 1
     inspeccion = Inspeccion.objects.create(
         batch=batch, id_externo=id_externo or f"CAP-{n:04d}", receta=receta,

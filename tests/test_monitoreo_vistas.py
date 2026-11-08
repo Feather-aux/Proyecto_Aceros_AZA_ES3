@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from alertas.models import Alerta
+from inspecciones.models import EstadoInspeccion
 from tests.datos_monitoreo import crear_inspeccion, crear_lote, crear_usuario
 from monitoreo.turnos import turno_actual
 
@@ -94,7 +95,7 @@ def test_ignora_lotes_cerrados(client, operador, lote_batch):
 def test_inspeccion_sin_receta_se_etiqueta_gris(client, operador, lote_batch):  # CP-11 / RF-13
     crear_inspeccion(lote_batch[1], 183, con_receta=False)
     html = pagina(client.get(EN_CURSO))
-    assert "Sin Receta" in html and "text-bg-secondary" in html
+    assert "Sin receta" in html and "text-bg-secondary" in html
     assert "Sin receta asociada" in html
 
 
@@ -115,7 +116,7 @@ def test_json_trae_los_campos_para_el_refresco(client, operador, lote_batch):
     datos = client.get(ULTIMO).json()
     assert datos["hay_datos"] is True
     assert datos["angulo"] == "195,00°"
-    assert datos["estado"] == "RECHAZADO" and datos["clase_estado"] == "danger"
+    assert datos["estado"] == "Rechazado" and datos["clase_estado"] == "danger"
     assert datos["alerta"]["clase"] == "danger"
     assert datos["url_detalle"].startswith("/monitoreo/historial/")
 
@@ -162,8 +163,9 @@ def test_filtro_por_estado(client, supervisor, lote_batch):
     _, batch = lote_batch
     crear_inspeccion(batch, 180)
     crear_inspeccion(batch, 195)
-    filas = client.get(HISTORIAL, {"estado": "RECHAZADO"}).context["filas"]
-    assert [f["estado"] for f in filas] == ["RECHAZADO"]
+    rechazado = EstadoInspeccion.objects.get(nombre=EstadoInspeccion.RECHAZADO)
+    filas = client.get(HISTORIAL, {"estado": rechazado.pk}).context["filas"]
+    assert [f["estado"] for f in filas] == ["Rechazado"]
 
 
 def test_filtro_por_lote(client, supervisor, lote_batch):

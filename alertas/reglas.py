@@ -1,15 +1,19 @@
 """Reglas de negocio de las alertas (RF-12, RF-13, RF-19).
 
-Son funciones puras: no usan Django ni la base de datos, así se prueban solas
-y valen igual desde la API de ingesta que desde cualquier pantalla.
+Son funciones puras: no consultan la base de datos, así se prueban solas y
+valen igual desde la API de ingesta que desde cualquier pantalla.
+Recibe el estado como texto (el nombre del estado), igual que calcular_estado().
 """
 
 from decimal import Decimal, InvalidOperation
 
-# Estados oficiales de una inspección (ES2: tres valores).
-APROBADO = "APROBADO"
-RECHAZADO = "RECHAZADO"
-SIN_RECETA = "SIN_RECETA"
+from inspecciones.models import EstadoInspeccion
+
+# Estados oficiales de una inspección: los define el catálogo de inspecciones
+# ("Aprobado", "Rechazado", "Sin receta"). Aquí solo se reutilizan sus constantes.
+APROBADO = EstadoInspeccion.APROBADO
+RECHAZADO = EstadoInspeccion.RECHAZADO
+SIN_RECETA = EstadoInspeccion.SIN_RECETA
 
 # Severidades de una alerta (CP-10 y CP-12).
 CRITICA = "CRITICA"

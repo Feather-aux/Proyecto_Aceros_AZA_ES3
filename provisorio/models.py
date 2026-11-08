@@ -7,7 +7,7 @@ el cambio por los modelos reales sea mínimo (ver LEEME_MODULOS.md).
 
 from django.db import models
 
-from alertas.reglas import APROBADO, RECHAZADO, SIN_RECETA
+from inspecciones.models import EstadoInspeccion
 
 
 class Receta(models.Model):
@@ -54,18 +54,13 @@ class Batch(models.Model):
 
 
 class Inspeccion(models.Model):
-    class Estado(models.TextChoices):
-        APROBADO = APROBADO, "Aprobado"
-        RECHAZADO = RECHAZADO, "Rechazado"
-        SIN_RECETA = SIN_RECETA, "Sin Receta"
-
     batch = models.ForeignKey(Batch, on_delete=models.PROTECT, related_name="inspecciones")
     id_externo = models.CharField(max_length=40)
     receta = models.ForeignKey(
         Receta, on_delete=models.PROTECT, null=True, blank=True, related_name="inspecciones"
     )
     angulo = models.DecimalField(max_digits=5, decimal_places=2)
-    estado = models.CharField(max_length=12, choices=Estado.choices)
+    estado = models.ForeignKey(EstadoInspeccion, on_delete=models.PROTECT, related_name="+")
     capturada_en = models.DateTimeField()
     limite_min_aplicado = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     limite_max_aplicado = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)

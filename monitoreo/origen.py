@@ -8,4 +8,5 @@ provisoria; cuando existan los reales, solo cambia este import.
 #   from inspecciones.models import Inspeccion
 #   from produccion.models import Lote
 #   from recetas.models import Receta
+from inspecciones.models import EstadoInspeccion  # noqa: F401  (real, ya está en main)
 from provisorio.models import Inspeccion, Lote, Receta  # noqa: F401

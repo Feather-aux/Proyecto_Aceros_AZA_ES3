@@ -14,7 +14,6 @@ from alertas.reglas import (
     formato_grados,
 )
 
-TEXTO_ESTADO = {APROBADO: "Aprobado", RECHAZADO: "Rechazado", SIN_RECETA: "Sin Receta"}
 CLASE_ESTADO = {APROBADO: "success", RECHAZADO: "danger", SIN_RECETA: "secondary"}
 
 
@@ -26,12 +25,13 @@ def resumen(inspeccion, alerta=None):
     tiene_limites = (
         inspeccion.limite_min_aplicado is not None and inspeccion.limite_max_aplicado is not None
     )
+    estado = inspeccion.estado.nombre  # el estado es un registro del catálogo (FK)
     datos = {
         "id": inspeccion.pk,
         "angulo": formato_grados(inspeccion.angulo),
-        "estado": inspeccion.estado,
-        "estado_texto": TEXTO_ESTADO.get(inspeccion.estado, inspeccion.estado),
-        "clase_estado": CLASE_ESTADO.get(inspeccion.estado, "secondary"),
+        "estado": estado,
+        "estado_texto": estado,
+        "clase_estado": CLASE_ESTADO.get(estado, "secondary"),
         "fecha": capturada.strftime("%d-%m-%Y"),
         "hora": capturada.strftime("%H:%M:%S"),
         "batch": inspeccion.batch.codigo_externo,
