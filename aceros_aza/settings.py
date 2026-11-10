@@ -144,6 +144,9 @@ MAILERS = {
     },
 }
 
+# Remitente de los correos del sistema (recuperación de contraseña, CU-02).
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "no-responder@aceros-aza.local")
+
    # --- Acceso y sesión ---
 LOGIN_URL = "login"                 # a dónde envía @login_required a quien no ha iniciado sesión
 SESSION_COOKIE_AGE = 30 * 60        # la sesión expira tras 30 min sin actividad (supuesto: ES2 dice "configurable")

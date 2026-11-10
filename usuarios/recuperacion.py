@@ -1,0 +1,103 @@
+"""Recuperación de contraseña (CU-02 · RF-03 · HU02 · CP-04).
+
+Reglas:
+- El enlace se envía al correo institucional y vence a las 24 horas.
+- Sirve una sola vez: al usarlo queda marcado y no vuelve a funcionar.
+- Pedir un enlace nuevo anula los anteriores que sigan pendientes.
+- La respuesta al pedirlo es siempre la misma, exista o no el correo (anti-enumeración).
+
+En la base de datos se guarda solo el HASH del token (SHA-256). El token real viaja
+únicamente dentro del enlace del correo: quien lea la base no puede usar los enlaces.
+"""
+
+import hashlib
+import secrets
+from datetime import timedelta
+
+from django.core.mail import send_mail
+from django.db import transaction
+from django.template.loader import render_to_string
+from django.utils import timezone
+
+from .models import TokenRecuperacion, Usuario
+
+HORAS_VIGENCIA = 24
+
+
+def hash_token(token):
+    """Convierte el token del enlace en el valor que se guarda en la base de datos."""
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def crear_token(usuario, ahora=None):
+    """Crea un token nuevo para el usuario, anula los pendientes y devuelve el token REAL."""
+    ahora = ahora or timezone.now()
+    # Anular los enlaces anteriores que sigan vigentes: solo el último sirve.
+    TokenRecuperacion.objects.filter(usuario=usuario, usado_en__isnull=True, expira_en__gt=ahora).update(expira_en=ahora)
+
+    token = secrets.token_urlsafe(32)  # 32 bytes aleatorios: imposible de adivinar
+    TokenRecuperacion.objects.create(
+        usuario=usuario,
+        hash_token=hash_token(token),
+        expira_en=ahora + timedelta(hours=HORAS_VIGENCIA),
+    )
+    return token
+
+
+def solicitar_recuperacion(email, construir_enlace, ahora=None):
+    """Envía el enlace si el correo pertenece a una cuenta activa. No informa si existe.
+
+    `construir_enlace(token)` lo entrega la vista: convierte el token en la URL completa.
+    Devuelve True si se envió un correo (solo para las pruebas; la vista no lo usa).
+    """
+    usuario = Usuario.objects.filter(email=email.strip().lower()).first()
+    if usuario is None or not usuario.is_active:
+        return False
+
+    token = crear_token(usuario, ahora)
+    contexto = {"usuario": usuario, "enlace": construir_enlace(token), "horas": HORAS_VIGENCIA}
+    send_mail(
+        subject="Recuperación de contraseña · Aceros AZA",
+        message=render_to_string("usuarios/correo_recuperacion.txt", contexto),
+        from_email=None,  # usa DEFAULT_FROM_EMAIL
+        recipient_list=[usuario.email],
+    )
+    return True
+
+
+def buscar_token_valido(token, ahora=None):
+    """Devuelve el TokenRecuperacion si el enlace sirve todavía; si no, None."""
+    ahora = ahora or timezone.now()
+    registro = (
+        TokenRecuperacion.objects.select_related("usuario__estado")
+        .filter(hash_token=hash_token(token))
+        .first()
+    )
+    if (
+        registro is None
+        or registro.usado_en is not None
+        or registro.expira_en <= ahora
+        or not registro.usuario.is_active
+    ):
+        return None
+    return registro
+
+
+def restablecer_contrasena(registro, nueva, ahora=None):
+    """Cambia la contraseña y consume el token. Devuelve False si el token ya se había usado.
+
+    La marca de uso se hace con un UPDATE condicionado (usado_en IS NULL): si llegan dos
+    envíos a la vez, la base de datos deja pasar solo a uno.
+    """
+    ahora = ahora or timezone.now()
+    with transaction.atomic():
+        consumido = TokenRecuperacion.objects.filter(pk=registro.pk, usado_en__isnull=True).update(usado_en=ahora)
+        if not consumido:
+            return False
+        usuario = registro.usuario
+        usuario.set_password(nueva)
+        # Quien demuestra que controla su correo recupera el acceso: se levanta el bloqueo.
+        usuario.intentos_fallidos = 0
+        usuario.bloqueado_hasta = None
+        usuario.save(update_fields=["password", "intentos_fallidos", "bloqueado_hasta"])
+    return True

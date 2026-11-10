@@ -1,0 +1,9 @@
+Hola, {{ usuario.nombre_completo }}:
+
+Recibimos una solicitud para recuperar la contraseña de tu cuenta en el sistema de monitoreo de Aceros AZA.
+
+Para crear una contraseña nueva, abre este enlace:
+
+{{ enlace }}
+
+El enlace sirve una sola vez y vence en {{ horas }} horas. Si no pediste este cambio, ignora este correo: tu contraseña actual sigue vigente.
