@@ -22,13 +22,17 @@
         <div class="mb-3">
           <label for="{{ formulario.email.id_for_label }}" class="form-label">{{ formulario.email.label }}</label>
           {{ formulario.email }}
-          {% for error in formulario.email.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          {% if formulario.email.errors %}
+            <div id="{{ formulario.email.auto_id }}_error" class="text-danger small">{{ formulario.email.errors|join:" " }}</div>
+          {% endif %}
         </div>
 
         <div class="mb-3">
           <label for="{{ formulario.password.id_for_label }}" class="form-label">{{ formulario.password.label }}</label>
           {{ formulario.password }}
-          {% for error in formulario.password.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          {% if formulario.password.errors %}
+            <div id="{{ formulario.password.auto_id }}_error" class="text-danger small">{{ formulario.password.errors|join:" " }}</div>
+          {% endif %}
         </div>
 
         <button type="submit" class="btn btn-success w-100">Ingresar</button>
