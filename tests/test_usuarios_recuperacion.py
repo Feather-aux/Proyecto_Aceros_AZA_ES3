@@ -53,6 +53,14 @@ def test_un_correo_registrado_recibe_el_enlace(usuario):
     assert "24 horas" in correo.body
 
 
+def test_el_correo_de_texto_no_escapa_caracteres_especiales(usuario):
+    """El correo es texto plano: «O'Higgins» no debe llegar como «O&#x27;Higgins»."""
+    usuario.nombre_completo = "Bernardo O'Higgins & Cía"
+    usuario.save()
+    solicitar_recuperacion("ana@aza.cl", enlace_falso, ahora=AHORA)
+    assert "Hola, Bernardo O'Higgins & Cía:" in mail.outbox[0].body
+
+
 def test_un_correo_desconocido_no_recibe_nada(usuario):
     assert not solicitar_recuperacion("nadie@aza.cl", enlace_falso, ahora=AHORA)
     assert mail.outbox == []
