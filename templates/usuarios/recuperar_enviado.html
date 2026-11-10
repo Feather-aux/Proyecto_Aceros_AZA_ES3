@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block titulo %}Revisa tu correo · Aceros AZA{% endblock %}
+
+{% block contenido %}
+<main class="container d-flex align-items-center justify-content-center min-vh-100">
+  <div class="card shadow-sm w-100" style="max-width: 24rem;">
+    <div class="card-body p-4">
+      <h1 class="h4">Revisa tu correo</h1>
+      <p>Si el correo pertenece a una cuenta activa, recibirás un enlace para crear una contraseña nueva. El enlace sirve una sola vez y vence en 24 horas.</p>
+      <a class="btn btn-outline-secondary w-100" href="{% url 'login' %}">Volver al inicio de sesión</a>
+    </div>
+  </div>
+</main>
+{% endblock %}
