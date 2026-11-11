@@ -91,7 +91,7 @@ def restablecer_contrasena(request, token):
     if request.method == "POST":
         formulario = FormularioNuevaContrasena(registro.usuario, request.POST)
         if formulario.is_valid():
-            if recuperacion.restablecer_contrasena(registro, formulario.cleaned_data["new_password1"]):
+            if recuperacion.restablecer_contrasena(registro, formulario.cleaned_data["new_password1"], request=request):
                 messages.success(request, "Tu contraseña fue actualizada. Ya puedes iniciar sesión.")
                 return redirect("login")
             return render(request, "usuarios/restablecer_invalido.html", status=400)

@@ -19,6 +19,8 @@ from django.db import transaction
 from django.template.loader import render_to_string
 from django.utils import timezone
 
+from auditoria.servicios import AccionAuditoria, registrar
+
 from .models import TokenRecuperacion, Usuario
 
 HORAS_VIGENCIA = 24
@@ -83,7 +85,7 @@ def buscar_token_valido(token, ahora=None):
     return registro
 
 
-def restablecer_contrasena(registro, nueva, ahora=None):
+def restablecer_contrasena(registro, nueva, ahora=None, request=None):
     """Cambia la contraseña y consume el token. Devuelve False si el token ya se había usado.
 
     La marca de uso se hace con un UPDATE condicionado (usado_en IS NULL): si llegan dos
@@ -100,4 +102,10 @@ def restablecer_contrasena(registro, nueva, ahora=None):
         usuario.intentos_fallidos = 0
         usuario.bloqueado_hasta = None
         usuario.save(update_fields=["password", "intentos_fallidos", "bloqueado_hasta"])
+        registrar(
+            usuario, AccionAuditoria.MODIFICACION, "usuario", usuario.pk,
+            antes={"contraseña": "(anterior)"},
+            despues={"contraseña": "restablecida con enlace de recuperación"},
+            request=request,
+        )
     return True
