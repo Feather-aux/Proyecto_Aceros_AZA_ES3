@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'usuarios',
     'auditoria',
+    'recetas',
 ]
 
 # Modelo de usuario propio: debe definirse ANTES de la primera migración.
