@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block titulo %}{% if usuario_editado %}Editar usuario{% else %}Nuevo usuario{% endif %} · Aceros AZA{% endblock %}
+
+{% block contenido %}
+<main class="container py-4" style="max-width: 36rem;">
+  <h1 class="h3">{% if usuario_editado %}Editar usuario{% else %}Nuevo usuario{% endif %}</h1>
+
+  {% if usuario_editado %}
+    <p class="text-muted">Correo: <strong>{{ usuario_editado.email }}</strong>. El correo no se puede cambiar: es la identidad con que se inicia sesión.</p>
+  {% else %}
+    <p class="text-muted">La persona recibirá un correo con un enlace para crear su propia contraseña. Nadie más la conocerá.</p>
+  {% endif %}
+
+  {% if formulario.non_field_errors %}
+    <div class="alert alert-danger" role="alert">{{ formulario.non_field_errors|join:" " }}</div>
+  {% endif %}
+
+  <form method="post" novalidate class="card card-body">
+    {% csrf_token %}
+    {% for campo in formulario %}
+      <div class="mb-3">
+        <label for="{{ campo.id_for_label }}" class="form-label">{{ campo.label }}</label>
+        {{ campo }}
+        {% if campo.errors %}
+          <div id="{{ campo.auto_id }}_error" class="text-danger small">{{ campo.errors|join:" " }}</div>
+        {% endif %}
+      </div>
+    {% endfor %}
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-success">{% if usuario_editado %}Guardar cambios{% else %}Crear y enviar enlace{% endif %}</button>
+      <a class="btn btn-outline-secondary" href="{% url 'lista_usuarios' %}">Cancelar</a>
+    </div>
+  </form>
+</main>
+{% endblock %}

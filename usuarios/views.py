@@ -1,19 +1,37 @@
-"""Vistas de acceso: inicio de sesión, cierre de sesión y página de inicio provisoria.
+"""Vistas del módulo de usuarios: acceso (CU-01), recuperación (CU-02) y gestión (CU-11).
 
 Las vistas son delgadas: reciben la petición, usan el formulario y responden.
-Las reglas de acceso viven en servicios.py.
+Las reglas viven en servicios.py, recuperacion.py y gestion.py.
 """
 
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import redirect, render
+from django.core.paginator import Paginator
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from . import recuperacion
-from .forms import FormularioLogin, FormularioNuevaContrasena, FormularioSolicitudRecuperacion
+from . import gestion, recuperacion
+from .forms import (
+    FiltroUsuarios,
+    FormularioEditarUsuario,
+    FormularioLogin,
+    FormularioNuevaContrasena,
+    FormularioNuevoUsuario,
+    FormularioSolicitudRecuperacion,
+)
+from .models import Usuario
+from .permisos import SOLO_ADMINISTRADOR, rol_requerido
+
+USUARIOS_POR_PAGINA = 25
+
+
+def _constructor_de_enlaces(request):
+    """Función que convierte un token en la URL completa del enlace (para los correos)."""
+    return lambda token: request.build_absolute_uri(reverse("restablecer", args=[token]))
+
 
 
 def _destino_seguro(request):
@@ -68,7 +86,7 @@ def solicitar_recuperacion(request):
         if formulario.is_valid():
             recuperacion.solicitar_recuperacion(
                 formulario.cleaned_data["email"],
-                construir_enlace=lambda token: request.build_absolute_uri(reverse("restablecer", args=[token])),
+                construir_enlace=_constructor_de_enlaces(request),
             )
             # Siempre la misma respuesta, exista o no la cuenta (anti-enumeración).
             return redirect("recuperacion_enviada")
@@ -98,3 +116,83 @@ def restablecer_contrasena(request, token):
     else:
         formulario = FormularioNuevaContrasena(registro.usuario)
     return render(request, "usuarios/restablecer.html", {"formulario": formulario})
+
+
+# ---------- Gestión de usuarios (CU-11, solo Administrador) ----------
+
+@rol_requerido(*SOLO_ADMINISTRADOR)
+def lista_usuarios(request):
+    """Listado con búsqueda, filtros y paginación."""
+    filtro = FiltroUsuarios(request.GET or None)
+    usuarios = Usuario.objects.all()  # el manager ya trae rol y estado (select_related)
+    if filtro.is_valid():
+        usuarios = filtro.filtrar(usuarios)
+    pagina = Paginator(usuarios, USUARIOS_POR_PAGINA).get_page(request.GET.get("pagina"))
+    return render(request, "usuarios/gestion/lista.html", {"filtro": filtro, "pagina": pagina})
+
+
+@rol_requerido(*SOLO_ADMINISTRADOR)
+def crear_usuario(request):
+    if request.method == "POST":
+        formulario = FormularioNuevoUsuario(request.POST)
+        if formulario.is_valid():
+            datos = formulario.cleaned_data
+            usuario = gestion.crear_usuario(
+                datos["nombre_completo"], datos["email"], datos["rol"],
+                por=request.user, construir_enlace=_constructor_de_enlaces(request), request=request,
+            )
+            messages.success(request, f"Cuenta creada. Se envió a {usuario.email} el enlace para definir la contraseña.")
+            return redirect("lista_usuarios")
+    else:
+        formulario = FormularioNuevoUsuario()
+    return render(request, "usuarios/gestion/formulario.html", {"formulario": formulario, "usuario_editado": None})
+
+
+@rol_requerido(*SOLO_ADMINISTRADOR)
+def editar_usuario(request, pk):
+    usuario = get_object_or_404(Usuario, pk=pk)
+    if request.method == "POST":
+        formulario = FormularioEditarUsuario(request.POST)
+        if formulario.is_valid():
+            try:
+                gestion.editar_usuario(
+                    usuario, formulario.cleaned_data["nombre_completo"], formulario.cleaned_data["rol"],
+                    por=request.user, request=request,
+                )
+            except gestion.OperacionNoPermitida as error:
+                formulario.add_error(None, str(error))
+            else:
+                messages.success(request, f"Se guardaron los cambios de {usuario.email}.")
+                return redirect("lista_usuarios")
+    else:
+        formulario = FormularioEditarUsuario(initial={"nombre_completo": usuario.nombre_completo, "rol": usuario.rol})
+    return render(request, "usuarios/gestion/formulario.html", {"formulario": formulario, "usuario_editado": usuario})
+
+
+@rol_requerido(*SOLO_ADMINISTRADOR)
+@require_POST
+def cambiar_estado_usuario(request, pk):
+    """Activa o desactiva. El formulario envía activo=1 o activo=0 (explícito, no un «alternar»)."""
+    usuario = get_object_or_404(Usuario, pk=pk)
+    activar = request.POST.get("activo") == "1"
+    try:
+        gestion.cambiar_estado(usuario, activar, por=request.user, request=request)
+    except gestion.OperacionNoPermitida as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, f"La cuenta {usuario.email} quedó {'activa' if activar else 'inactiva'}.")
+    return redirect("lista_usuarios")
+
+
+@rol_requerido(*SOLO_ADMINISTRADOR)
+@require_POST
+def reenviar_enlace(request, pk):
+    usuario = get_object_or_404(Usuario, pk=pk)
+    try:
+        gestion.reenviar_enlace(usuario, _constructor_de_enlaces(request))
+    except gestion.OperacionNoPermitida as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, f"Se envió a {usuario.email} un enlace nuevo para definir la contraseña.")
+    return redirect("lista_usuarios")
+

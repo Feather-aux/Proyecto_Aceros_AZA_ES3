@@ -7,6 +7,14 @@
   <h1 class="h3">Bienvenido, {{ user.nombre_completo }}</h1>
   <p>Rol: <strong>{{ user.rol.nombre }}</strong></p>
 
+  {# Enlaces provisorios hasta que llegue el menú por rol de Miguel (base.html). #}
+  {% if user.rol.nombre == "Administrador" %}
+    <nav aria-label="Administración" class="mb-3 d-flex gap-2">
+      <a class="btn btn-success" href="{% url 'lista_usuarios' %}">Gestionar usuarios</a>
+      <a class="btn btn-outline-success" href="{% url 'auditoria:lista' %}">Bitácora de auditoría</a>
+    </nav>
+  {% endif %}
+
   <form method="post" action="{% url 'logout' %}">
     {% csrf_token %}
     <button type="submit" class="btn btn-outline-secondary">Cerrar sesión</button>
