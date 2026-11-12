@@ -64,8 +64,8 @@ def test_cada_hora_pertenece_a_un_solo_turno(hora, minuto, esperado):
 
 
 def test_el_turno_usa_la_hora_de_santiago():
-    """10:00 UTC son las 07:00 en Santiago (verano, UTC-3): turno Mañana, no Noche."""
-    assert Turno.de_la_hora(datetime(2026, 11, 11, 10, 0, tzinfo=ZoneInfo("UTC"))).nombre == Turno.MANANA
+    """08:00 UTC son las 05:00 en Santiago (verano, UTC-3): turno Noche, no Mañana."""
+    assert Turno.de_la_hora(datetime(2026, 11, 11, 8, 0, tzinfo=ZoneInfo("UTC"))).nombre == Turno.NOCHE
 
 
 def test_un_turno_no_puede_empezar_y_terminar_a_la_misma_hora():
