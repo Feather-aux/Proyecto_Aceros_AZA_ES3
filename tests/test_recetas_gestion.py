@@ -128,6 +128,7 @@ def test_rn01_se_muestra_junto_al_campo(cliente_admin, limite_min, limite_max):
 @pytest.mark.parametrize("campo, valor", [
     ("limite_min", "-1"), ("limite_max", "361"), ("espesor_mm", "0"), ("espesor_mm", "abc"),
     ("limite_min", "170.123"),  # más de 2 decimales
+    ("limite_max", "360"),      # [0, 360): igual que la inspección (ES2 §6.4)
 ])
 def test_valores_fuera_de_rango_se_rechazan_en_el_formulario(cliente_admin, campo, valor):
     respuesta = cliente_admin.post(NUEVA, DATOS | {campo: valor})

@@ -75,15 +75,16 @@ def test_texto_de_la_receta():
     ("180", "180"),  # iguales: RN-01 exige "estrictamente menor"
     ("-1", "10"),    # ángulo negativo
     ("350", "361"),  # sobre 360°
+    ("350", "360"),  # 360° es la misma posición que 0°: la inspección no lo acepta
 ])
 def test_la_base_de_datos_rechaza_limites_invalidos(limite_min, limite_max):
     with pytest.raises(IntegrityError), transaction.atomic():
         crear_receta(limite_min=limite_min, limite_max=limite_max)
 
 
-def test_los_bordes_0_y_360_son_validos():
-    receta = crear_receta(limite_min="0", limite_max="360")
-    assert (receta.limite_min, receta.limite_max) == (0, 360)
+def test_los_bordes_0_y_359_99_son_validos():
+    receta = crear_receta(limite_min="0", limite_max="359.99")
+    assert (receta.limite_min, receta.limite_max) == (0, Decimal("359.99"))
 
 
 @pytest.mark.parametrize("espesor", ["0", "-5.5"])

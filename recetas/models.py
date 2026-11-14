@@ -63,9 +63,9 @@ class Receta(models.Model):
                 violation_error_message="El límite mínimo debe ser menor que el límite máximo.",
             ),
             models.CheckConstraint(
-                condition=Q(limite_min__gte=0, limite_max__lte=360),
+                condition=Q(limite_min__gte=0, limite_max__lt=360),
                 name="ck_receta_rango_angulo",
-                violation_error_message="Los límites deben estar entre 0° y 360°.",
+                violation_error_message="Los límites deben estar entre 0° y 359,99°.",
             ),
             models.CheckConstraint(
                 condition=Q(espesor_mm__gt=0),
