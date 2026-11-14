@@ -1,6 +1,6 @@
 {# Menú principal. Se incluye desde layout/app.html (o desde cualquier plantilla con sesión). #}
 {% with vista=request.resolver_match.view_name %}
-<nav class="navbar navbar-expand bg-white border-bottom">
+<nav class="navbar navbar-expand bg-white border-bottom" aria-label="Menú principal">
   <div class="container flex-wrap gap-2">
     <a class="navbar-brand fw-semibold" href="{% url 'inicio' %}">Aceros AZA</a>
     <ul class="navbar-nav me-auto flex-wrap">
@@ -9,6 +9,12 @@
       <li class="nav-item"><a class="nav-link {% if vista == 'alertas:lista' %}active fw-semibold{% endif %}" href="{% url 'alertas:lista' %}">Alertas</a></li>
       {% if user.rol.nombre != 'Operador' %}
       <li class="nav-item"><a class="nav-link {% if vista == 'alertas:umbral' %}active fw-semibold{% endif %}" href="{% url 'alertas:umbral' %}">Umbral de alerta</a></li>
+      {% endif %}
+      {% if user.rol.nombre == 'Administrador' %}
+      <li class="nav-item"><a class="nav-link {% if 'usuario' in vista %}active fw-semibold{% endif %}" href="{% url 'lista_usuarios' %}">Usuarios</a></li>
+      <li class="nav-item"><a class="nav-link {% if vista|slice:':8' == 'recetas:' %}active fw-semibold{% endif %}" href="{% url 'recetas:lista' %}">Recetas</a></li>
+      <li class="nav-item"><a class="nav-link {% if vista|slice:':11' == 'produccion:' %}active fw-semibold{% endif %}" href="{% url 'produccion:lista' %}">Lotes</a></li>
+      <li class="nav-item"><a class="nav-link {% if vista == 'auditoria:lista' %}active fw-semibold{% endif %}" href="{% url 'auditoria:lista' %}">Auditoría</a></li>
       {% endif %}
     </ul>
     <form method="post" action="{% url 'logout' %}" class="d-flex align-items-center gap-2 mb-0">

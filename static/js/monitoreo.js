@@ -49,7 +49,7 @@
 
   function aviso(mensaje, clase) {
     estadoConexion.textContent = mensaje;
-    estadoConexion.className = "small mt-2 mb-0 " + clase;
+    estadoConexion.className = "d-block small mt-2 mb-0 " + clase;
   }
 
   function ciclo() {
