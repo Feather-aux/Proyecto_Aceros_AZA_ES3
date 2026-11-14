@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from auditoria.servicios import AccionAuditoria, registrar
 
-from .models import Alerta, ParametroSistema
+from .models import Alerta, ParametroSistema, SeveridadAlerta
 from .reglas import (
     UMBRAL_POR_DEFECTO,
     mensaje_alerta,
@@ -51,7 +51,7 @@ class AlertaService:
             anterior = AlertaService.obtener_umbral()
             ParametroSistema.objects.update_or_create(
                 clave=CLAVE_UMBRAL,
-                defaults={"valor": str(nuevo), "actualizado_por": usuario},
+                defaults={"valor": str(nuevo), "modificado_por": usuario},
             )
             _registrar_auditoria(usuario, CLAVE_UMBRAL, str(anterior), str(nuevo))
         return nuevo
@@ -60,7 +60,7 @@ class AlertaService:
     def ultimo_cambio_umbral():
         """El ParametroSistema del umbral, o None si nunca se ha configurado."""
         return (
-            ParametroSistema.objects.select_related("actualizado_por")
+            ParametroSistema.objects.select_related("modificado_por")
             .filter(clave=CLAVE_UMBRAL)
             .first()
         )
@@ -86,7 +86,7 @@ class AlertaService:
         )
         alerta, _ = Alerta.objects.get_or_create(
             inspeccion=inspeccion,
-            defaults={"severidad": severidad, "mensaje": mensaje},
+            defaults={"severidad": SeveridadAlerta.objects.get(nombre=severidad), "mensaje": mensaje},
         )
         return alerta
 
@@ -98,8 +98,8 @@ class AlertaService:
     @staticmethod
     def visualizar(alerta, usuario):
         """Marca la alerta como vista. Si ya lo estaba, conserva al primero que la vio (RN-07)."""
-        Alerta.objects.filter(pk=alerta.pk, visualizada=False).update(
-            visualizada=True, visualizada_por=usuario, visualizada_en=timezone.now()
+        Alerta.objects.filter(pk=alerta.pk, visualizada_en__isnull=True).update(
+            visualizada_por=usuario, visualizada_en=timezone.now()
         )
         alerta.refresh_from_db()
         return alerta

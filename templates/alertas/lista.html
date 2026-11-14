@@ -20,8 +20,8 @@
       <label for="severidad" class="form-label">Severidad</label>
       <select name="severidad" id="severidad" class="form-select">
         <option value="">Todas</option>
-        <option value="CRITICA" {% if severidad == 'CRITICA' %}selected{% endif %}>Crítica (rechazo)</option>
-        <option value="ADVERTENCIA" {% if severidad == 'ADVERTENCIA' %}selected{% endif %}>Advertencia (cercana al límite)</option>
+        <option value="Crítica" {% if severidad == 'Crítica' %}selected{% endif %}>Crítica (rechazo)</option>
+        <option value="Advertencia" {% if severidad == 'Advertencia' %}selected{% endif %}>Advertencia (cercana al límite)</option>
       </select>
     </div>
     <div class="col-md-4 d-flex gap-2">
@@ -44,7 +44,7 @@
         {% for f in filas %}
         <tr>
           <td>{{ f.i.fecha }} {{ f.i.hora }}</td>
-          <td><span class="badge text-bg-{{ f.i.alerta.clase }}">{{ f.alerta.get_severidad_display }}</span></td>
+          <td><span class="badge text-bg-{{ f.i.alerta.clase }}">{{ f.alerta.severidad }}</span></td>
           <td>{{ f.i.lote }} / {{ f.i.batch }}</td>
           <td class="text-end">{{ f.i.angulo }}</td>
           <td>{{ f.alerta.mensaje }} <a href="{% url 'monitoreo:detalle' f.i.id %}?volver={{ volver|urlencode }}">Ver inspección</a></td>

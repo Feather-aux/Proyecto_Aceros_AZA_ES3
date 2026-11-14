@@ -12,7 +12,7 @@ ABIERTO = EstadoLote.ABIERTO
 
 
 def _base():
-    return Inspeccion.objects.select_related("batch__lote", "receta", "estado", "alerta")
+    return Inspeccion.objects.select_related("batch__lote", "receta", "estado", "alerta__severidad")
 
 
 def lotes_abiertos():
@@ -72,7 +72,7 @@ def inspeccion_por_id(pk, rango=None):
 def alertas_con_contexto(rango=None):
     """Alertas con su inspección cargada (sin consultas extra al listar)."""
     consulta = Alerta.objects.select_related(
-        "inspeccion__batch__lote", "inspeccion__receta", "visualizada_por"
+        "severidad", "inspeccion__batch__lote", "inspeccion__receta", "inspeccion__estado", "visualizada_por"
     )
     if rango:
         consulta = consulta.filter(

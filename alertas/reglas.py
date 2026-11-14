@@ -9,15 +9,17 @@ from decimal import Decimal, InvalidOperation
 
 from inspecciones.models import EstadoInspeccion
 
+from .models import SeveridadAlerta
+
 # Estados oficiales de una inspección: los define el catálogo de inspecciones
 # ("Aprobado", "Rechazado", "Sin receta"). Aquí solo se reutilizan sus constantes.
 APROBADO = EstadoInspeccion.APROBADO
 RECHAZADO = EstadoInspeccion.RECHAZADO
 SIN_RECETA = EstadoInspeccion.SIN_RECETA
 
-# Severidades de una alerta (CP-10 y CP-12).
-CRITICA = "CRITICA"
-ADVERTENCIA = "ADVERTENCIA"
+# Severidades de una alerta (CP-10 y CP-12): las del catálogo severidad_alerta.
+CRITICA = SeveridadAlerta.CRITICA
+ADVERTENCIA = SeveridadAlerta.ADVERTENCIA
 
 # Umbral preventivo, en grados. SUPUESTO ACADÉMICO por validar con la contraparte.
 UMBRAL_POR_DEFECTO = Decimal("2.00")

@@ -47,9 +47,9 @@ def resumen(inspeccion, alerta=None):
         "alerta": None,
     }
     if alerta is not None:
-        critica = alerta.severidad == CRITICA
+        critica = alerta.severidad.nombre == CRITICA
         datos["alerta"] = {
-            "severidad": alerta.severidad,
+            "severidad": alerta.severidad.nombre,
             "titulo": "Alerta crítica" if critica else "Alerta cercana al límite",
             "clase": "danger" if critica else "warning",
             "mensaje": alerta.mensaje,

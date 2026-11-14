@@ -8,6 +8,8 @@ CP-25 (sin sesión) y los flujos alternativos de CU-03.
 import pytest
 from django.utils import timezone
 
+from alertas.models import SeveridadAlerta
+from alertas.servicios import AlertaService
 from inspecciones.models import EstadoInspeccion
 from tests.datos_monitoreo import crear_inspeccion, crear_lote, crear_usuario
 
@@ -233,8 +235,7 @@ def test_lista_muestra_pendientes_por_defecto(client, supervisor, lote_batch):
     _, batch = lote_batch
     pendiente = crear_inspeccion(batch, 195).alerta
     vista = crear_inspeccion(batch, 196).alerta
-    vista.visualizada = True
-    vista.save()
+    AlertaService.visualizar(vista, supervisor)
     filas = client.get(ALERTAS).context["filas"]
     assert [f["alerta"].pk for f in filas] == [pendiente.pk]
     assert client.get(ALERTAS, {"estado": "todas"}).context["total"] == 2
@@ -244,8 +245,8 @@ def test_filtro_por_severidad(client, supervisor, lote_batch):
     _, batch = lote_batch
     crear_inspeccion(batch, 195)
     crear_inspeccion(batch, 189)
-    filas = client.get(ALERTAS, {"severidad": "ADVERTENCIA"}).context["filas"]
-    assert [f["alerta"].severidad for f in filas] == ["ADVERTENCIA"]
+    filas = client.get(ALERTAS, {"severidad": SeveridadAlerta.ADVERTENCIA}).context["filas"]
+    assert [f["alerta"].severidad.nombre for f in filas] == [SeveridadAlerta.ADVERTENCIA]
 
 
 def test_visualizar_alerta(client, operador, lote_batch):
@@ -282,7 +283,7 @@ def test_supervisor_cambia_el_umbral(client, supervisor, lote_batch):
     assert respuesta.status_code == 302
     assert "4,00°" in pagina(client.get(UMBRAL))
     # y rige para la siguiente inspección: 186° queda a 4° del límite
-    assert crear_inspeccion(lote_batch[1], 186).alerta.severidad == "ADVERTENCIA"
+    assert crear_inspeccion(lote_batch[1], 186).alerta.severidad.nombre == SeveridadAlerta.ADVERTENCIA
 
 
 def test_umbral_fuera_de_rango_muestra_error(client, supervisor):

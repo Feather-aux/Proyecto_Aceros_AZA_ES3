@@ -15,7 +15,7 @@ from monitoreo.selectores import alertas_con_contexto
 from monitoreo.turnos import turno_actual
 
 from .forms import FormularioUmbral
-from .models import Alerta
+from .models import SeveridadAlerta
 from usuarios.permisos import SUPERVISION, TODOS, es_operador, rol_requerido
 from .reglas import formato_grados
 from .servicios import AlertaService
@@ -38,11 +38,11 @@ def lista(request):
     severidad = request.GET.get("severidad", "")
     consulta = alertas_con_contexto(_rango(request.user))
     if estado == "pendientes":
-        consulta = consulta.filter(visualizada=False)
+        consulta = consulta.filter(visualizada_en__isnull=True)
     elif estado == "visualizadas":
-        consulta = consulta.filter(visualizada=True)
-    if severidad in Alerta.Severidad.values:
-        consulta = consulta.filter(severidad=severidad)
+        consulta = consulta.filter(visualizada_en__isnull=False)
+    if severidad in (SeveridadAlerta.CRITICA, SeveridadAlerta.ADVERTENCIA):
+        consulta = consulta.filter(severidad__nombre=severidad)
 
     pagina = Paginator(consulta, POR_PAGINA).get_page(request.GET.get("pagina"))
     filas = [{"alerta": a, "i": resumen(a.inspeccion, a)} for a in pagina.object_list]

@@ -9,7 +9,7 @@
 <div class="card shadow-sm" style="max-width: 32rem;">
   <div class="card-body">
     <p class="mb-3">Valor vigente: <strong>{{ actual }}</strong>
-      {% if cambio %}<br><span class="small text-muted">Último cambio: {{ cambio.actualizado_en|date:"d-m-Y H:i" }}{% if cambio.actualizado_por %} por {{ cambio.actualizado_por.nombre_completo }}{% endif %}.</span>{% endif %}
+      {% if cambio %}<br><span class="small text-muted">Último cambio: {{ cambio.modificado_en|date:"d-m-Y H:i" }}{% if cambio.modificado_por %} por {{ cambio.modificado_por.nombre_completo }}{% endif %}.</span>{% endif %}
     </p>
     <form method="post" novalidate>
       {% csrf_token %}

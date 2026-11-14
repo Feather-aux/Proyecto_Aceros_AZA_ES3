@@ -48,7 +48,7 @@
           <td>{{ i.lote }} / {{ i.batch }}</td>
           <td>{{ i.receta }}</td>
           <td class="text-end">{{ i.angulo }}</td>
-          <td>{% include "monitoreo/_estado.html" %}{% if i.alerta and i.alerta.severidad == 'ADVERTENCIA' %} <span class="badge text-bg-warning">Alerta cercana</span>{% endif %}</td>
+          <td>{% include "monitoreo/_estado.html" %}{% if i.alerta and i.alerta.severidad == 'Advertencia' %} <span class="badge text-bg-warning">Alerta cercana</span>{% endif %}</td>
           <td class="text-end"><a class="btn btn-outline-secondary btn-sm" href="{% url 'monitoreo:detalle' i.id %}?volver={{ volver|urlencode }}">Ver detalle</a></td>
         </tr>
         {% empty %}

@@ -1,9 +1,11 @@
 """Pruebas de AlertaService y del modelo Alerta (CP-10, CP-12, RN-07)."""
 
 import pytest
+from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 
-from alertas.models import Alerta
+from alertas.models import Alerta, SeveridadAlerta
+from auditoria.models import AccionAuditoria, EventoAuditoria
 from alertas.reglas import ADVERTENCIA, CRITICA, UMBRAL_POR_DEFECTO
 from alertas.servicios import AlertaService
 from tests.datos_monitoreo import crear_inspeccion, crear_lote, crear_usuario
@@ -18,12 +20,12 @@ def batch():
 
 def test_rechazo_crea_alerta_critica(batch):  # CP-10
     alerta = crear_inspeccion(batch, 195).alerta
-    assert alerta.severidad == CRITICA
+    assert alerta.severidad.nombre == CRITICA
     assert not alerta.visualizada
 
 
 def test_cercania_crea_advertencia(batch):  # CP-12
-    assert crear_inspeccion(batch, 189).alerta.severidad == ADVERTENCIA
+    assert crear_inspeccion(batch, 189).alerta.severidad.nombre == ADVERTENCIA
 
 
 def test_aprobado_normal_y_sin_receta_no_crean_alerta(batch):
@@ -44,7 +46,7 @@ def test_umbral_por_defecto_y_actualizacion():  # CP-12 / HU10
     assert AlertaService.obtener_umbral() == UMBRAL_POR_DEFECTO
     AlertaService.actualizar_umbral("3,5", supervisor)
     assert str(AlertaService.obtener_umbral()) == "3.50"
-    assert AlertaService.ultimo_cambio_umbral().actualizado_por == supervisor
+    assert AlertaService.ultimo_cambio_umbral().modificado_por == supervisor
 
 
 def test_umbral_invalido_se_rechaza_y_no_cambia():
@@ -60,7 +62,7 @@ def test_cambiar_umbral_no_altera_alertas_historicas(batch):
     AlertaService.actualizar_umbral("0", crear_usuario("Supervisor"))
     inspeccion.refresh_from_db()
     assert str(inspeccion.umbral_aplicado) == "2.00"
-    assert inspeccion.alerta.severidad == ADVERTENCIA
+    assert inspeccion.alerta.severidad.nombre == ADVERTENCIA
 
 
 def test_visualizar_registra_quien_y_cuando(batch):
@@ -83,3 +85,31 @@ def test_una_alerta_no_se_elimina(batch):  # RN-07
     with pytest.raises(ProtectedError):
         alerta.delete()
     assert Alerta.objects.count() == 1
+
+
+def test_el_catalogo_de_severidades_coincide_con_las_constantes():
+    nombres = set(SeveridadAlerta.objects.values_list("nombre", flat=True))
+    assert nombres == {SeveridadAlerta.CRITICA, SeveridadAlerta.ADVERTENCIA}
+
+
+def test_una_alerta_nueva_queda_pendiente(batch):
+    alerta = crear_inspeccion(batch, 195).alerta
+    assert Alerta.objects.filter(pk=alerta.pk, visualizada_en__isnull=True).exists()
+    assert alerta.critica
+
+
+def test_quien_y_cuando_se_guardan_juntos(batch):
+    """CHECK de la base de datos: no puede quedar la fecha de visualización sin la persona."""
+    alerta = crear_inspeccion(batch, 195).alerta
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Alerta.objects.filter(pk=alerta.pk).update(visualizada_en=alerta.emitida_en)
+
+
+def test_cambiar_el_umbral_queda_en_la_auditoria():
+    """RF-20: el cambio de un parámetro del sistema queda en la bitácora."""
+    supervisor = crear_usuario("Supervisor")
+    AlertaService.actualizar_umbral("3", supervisor)
+    evento = EventoAuditoria.objects.get(entidad="parametro_sistema")
+    assert evento.usuario == supervisor
+    assert evento.accion.nombre == AccionAuditoria.MODIFICACION
+    assert (evento.valor_previo, evento.valor_nuevo) == ({"umbral_alerta_grados": "2.00"}, {"umbral_alerta_grados": "3.00"})
