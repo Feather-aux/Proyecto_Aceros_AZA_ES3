@@ -10,5 +10,6 @@ Pygments==2.21.0
 pytest==9.2.0
 pytest-django==4.14.0
 python-dotenv==1.2.4
+ruff==0.17.4
 sqlparse==0.6.1
 tzdata==2026.6

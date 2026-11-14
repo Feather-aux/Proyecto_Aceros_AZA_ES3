@@ -1,0 +1,58 @@
+# Integración continua: en cada push, GitHub revisa el estilo, las migraciones y las pruebas.
+# Si algo falla, el commit aparece con una ✗ roja en GitHub (y en el Pull Request).
+name: CI
+
+on:
+  push:
+  workflow_dispatch:   # permite ejecutarlo a mano desde la pestaña Actions
+
+jobs:
+  calidad:
+    runs-on: ubuntu-latest
+
+    # PostgreSQL de verdad, igual que en desarrollo (los triggers RN-07 y RN-08 son de PostgreSQL).
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: aza
+          POSTGRES_PASSWORD: aza
+          POSTGRES_DB: aceros_aza
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # Las mismas variables que .env.example. Son valores de prueba, no secretos reales.
+    env:
+      SECRET_KEY: clave-solo-para-ci
+      DB_NAME: aceros_aza
+      DB_USER: aza
+      DB_PASSWORD: aza
+      DB_HOST: localhost
+      DB_PORT: "5432"
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v5
+
+      - name: Instalar Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Estilo (ruff)
+        run: ruff check --output-format=github .
+
+      - name: Migraciones al día con los modelos
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Pruebas (pytest)
+        run: pytest -q

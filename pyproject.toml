@@ -1,0 +1,25 @@
+# Configuración compartida de herramientas de calidad.
+# ruff revisa estilo y errores comunes: `ruff check .` (y `ruff check . --fix` arregla lo automático).
+# La misma revisión corre en GitHub Actions (.github/workflows/ci.yml) en cada push.
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+extend-exclude = ["*/migrations/*"]   # las genera Django; se revisan a mano
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle: estilo PEP 8
+    "F",        # pyflakes: imports sin usar, nombres no definidos
+    "I",        # orden de imports
+    "B",        # bugbear: errores frecuentes
+    "UP",       # sintaxis moderna de Python
+    "SIM",      # simplificaciones
+    "DJ",       # buenas prácticas de Django
+    "RUF",      # reglas propias de ruff
+]
+ignore = [
+    "RUF012",   # Django usa atributos de clase mutables a propósito (Meta.ordering, fields, ...)
+    "RUF001", "RUF002", "RUF003",  # el guion «–» en textos en español es intencional (170–190°)
+    "DJ012",    # orden interno del modelo: propiedades junto a los campos, como en los documentos
+]
