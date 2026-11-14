@@ -286,6 +286,15 @@ def test_supervisor_cambia_el_umbral(client, supervisor, lote_batch):
     assert crear_inspeccion(lote_batch[1], 186).alerta.severidad.nombre == SeveridadAlerta.ADVERTENCIA
 
 
+def test_el_valor_inicial_no_se_muestra_como_un_cambio(client, supervisor):
+    """El umbral que carga la migración no tiene autor: la página no inventa un «último cambio»."""
+    texto = pagina(client.get(UMBRAL))
+    assert "Valor inicial del sistema" in texto
+    assert "Último cambio" not in texto
+    client.post(UMBRAL, {"umbral": "3"})
+    assert f"por {supervisor.nombre_completo}" in pagina(client.get(UMBRAL))
+
+
 def test_umbral_fuera_de_rango_muestra_error(client, supervisor):
     respuesta = client.post(UMBRAL, {"umbral": "50"})
     assert respuesta.status_code == 200

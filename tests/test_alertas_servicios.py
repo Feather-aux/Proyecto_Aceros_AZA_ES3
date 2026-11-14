@@ -4,10 +4,10 @@ import pytest
 from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 
-from alertas.models import Alerta, SeveridadAlerta
+from alertas.models import Alerta, ParametroSistema, SeveridadAlerta
 from auditoria.models import AccionAuditoria, EventoAuditoria
 from alertas.reglas import ADVERTENCIA, CRITICA, UMBRAL_POR_DEFECTO
-from alertas.servicios import AlertaService
+from alertas.servicios import CLAVE_UMBRAL, AlertaService
 from tests.datos_monitoreo import crear_inspeccion, crear_lote, crear_usuario
 
 pytestmark = pytest.mark.django_db
@@ -47,6 +47,19 @@ def test_umbral_por_defecto_y_actualizacion():  # CP-12 / HU10
     AlertaService.actualizar_umbral("3,5", supervisor)
     assert str(AlertaService.obtener_umbral()) == "3.50"
     assert AlertaService.ultimo_cambio_umbral().modificado_por == supervisor
+
+
+def test_la_migracion_carga_el_umbral_inicial():
+    """alertas/0004: el umbral vigente está en la tabla desde la instalación, sin autor."""
+    parametro = ParametroSistema.objects.get(clave=CLAVE_UMBRAL)
+    assert parametro.valor == str(UMBRAL_POR_DEFECTO)
+    assert parametro.modificado_por is None
+
+
+def test_si_falta_la_fila_se_usa_el_umbral_por_defecto():
+    ParametroSistema.objects.filter(clave=CLAVE_UMBRAL).delete()
+    assert AlertaService.obtener_umbral() == UMBRAL_POR_DEFECTO
+    assert AlertaService.ultimo_cambio_umbral() is None
 
 
 def test_umbral_invalido_se_rechaza_y_no_cambia():

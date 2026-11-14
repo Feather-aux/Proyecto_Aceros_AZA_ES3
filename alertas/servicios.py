@@ -33,7 +33,10 @@ def _registrar_auditoria(usuario, clave, anterior, nuevo):
 class AlertaService:
     @staticmethod
     def obtener_umbral():
-        """Umbral preventivo vigente, en grados (Decimal)."""
+        """Umbral preventivo vigente, en grados (Decimal).
+
+        La fila la carga la migración alertas/0004; el valor por defecto es solo un respaldo.
+        """
         try:
             parametro = ParametroSistema.objects.get(clave=CLAVE_UMBRAL)
         except ParametroSistema.DoesNotExist:
@@ -58,7 +61,7 @@ class AlertaService:
 
     @staticmethod
     def ultimo_cambio_umbral():
-        """El ParametroSistema del umbral, o None si nunca se ha configurado."""
+        """El ParametroSistema del umbral (o None si faltara la fila). Sin modificado_por = valor inicial."""
         return (
             ParametroSistema.objects.select_related("modificado_por")
             .filter(clave=CLAVE_UMBRAL)
