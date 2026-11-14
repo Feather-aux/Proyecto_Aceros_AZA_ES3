@@ -4,17 +4,12 @@ Se simula un navegador. Cubre CP-10 a CP-14, CP-23 (acceso por rol, 403),
 CP-25 (sin sesión) y los flujos alternativos de CU-03.
 """
 
-import json
-from datetime import timedelta
 
 import pytest
-from django.urls import reverse
 from django.utils import timezone
 
-from alertas.models import Alerta
 from inspecciones.models import EstadoInspeccion
 from tests.datos_monitoreo import crear_inspeccion, crear_lote, crear_usuario
-from monitoreo.turnos import turno_actual
 
 pytestmark = pytest.mark.django_db
 
@@ -87,7 +82,7 @@ def test_muestra_la_inspeccion_mas_reciente(client, operador, lote_batch):  # CP
 
 
 def test_ignora_lotes_cerrados(client, operador, lote_batch):
-    _, batch_cerrado = crear_lote("L-009", estado="CERRADO")
+    _, batch_cerrado = crear_lote("L-009", estado="Cerrado")
     crear_inspeccion(batch_cerrado, 181.1)
     assert "Sin datos para el lote actual" in pagina(client.get(EN_CURSO))
 

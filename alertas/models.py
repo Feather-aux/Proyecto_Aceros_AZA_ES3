@@ -10,7 +10,7 @@ from django.db.models import ProtectedError
 
 # PUNTO DE ACOPLE: modelo de inspección. Hoy apunta al modelo provisorio;
 # cuando exista el de Tomás cambiar a "inspecciones.Inspeccion".
-INSPECCION_MODELO = "provisorio.Inspeccion"
+INSPECCION_MODELO = "inspecciones.Inspeccion"
 
 
 class Alerta(models.Model):

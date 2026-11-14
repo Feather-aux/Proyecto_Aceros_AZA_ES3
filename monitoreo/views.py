@@ -10,7 +10,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
-from alertas.permisos import TODOS, es_operador, rol_requerido
+from usuarios.permisos import TODOS, es_operador, rol_requerido
 from alertas.utiles import destino_seguro
 
 from . import selectores

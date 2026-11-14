@@ -1,4 +1,4 @@
-"""Pruebas del cálculo de turno (supuesto: 3 turnos de 8 h en hora de Santiago)."""
+"""Pruebas del cálculo de turno (supuesto: 3 turnos de 8 h en hora de Santiago, tabla turno)."""
 
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -6,6 +6,8 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from monitoreo.turnos import turno_actual
+
+pytestmark = pytest.mark.django_db  # los turnos se leen de la tabla turno
 
 SCL = ZoneInfo("America/Santiago")
 

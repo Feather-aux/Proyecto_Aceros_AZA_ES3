@@ -16,7 +16,7 @@ from monitoreo.turnos import turno_actual
 
 from .forms import FormularioUmbral
 from .models import Alerta
-from .permisos import SUPERVISION, TODOS, es_operador, rol_requerido
+from usuarios.permisos import SUPERVISION, TODOS, es_operador, rol_requerido
 from .reglas import formato_grados
 from .servicios import AlertaService
 from .utiles import destino_seguro

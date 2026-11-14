@@ -28,7 +28,7 @@ def resumen(inspeccion, alerta=None):
     estado = inspeccion.estado.nombre  # el estado es un registro del catálogo (FK)
     datos = {
         "id": inspeccion.pk,
-        "angulo": formato_grados(inspeccion.angulo),
+        "angulo": formato_grados(inspeccion.angulo_grados),
         "estado": estado,
         "estado_texto": estado,
         "clase_estado": CLASE_ESTADO.get(estado, "secondary"),

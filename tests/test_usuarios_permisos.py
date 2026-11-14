@@ -49,7 +49,7 @@ urlpatterns = [
     path("prueba/admin/", vista_admin),
     path("prueba/supervision/", vista_supervision),
     path("prueba/todos/", vista_todos),
-    path("", include("usuarios.urls")),  # para que exista /accounts/login/
+    path("", include("aceros_aza.urls")),  # login y el menú de la página 403 necesitan todas las rutas
 ]
 
 # Todas las pruebas usan la base de datos y las rutas de ESTE archivo.

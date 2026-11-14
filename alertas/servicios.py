@@ -10,6 +10,8 @@ CONTRATO CON LA INGESTA (módulo 4, Tomás). Al recibir una inspección debe:
 from django.db import transaction
 from django.utils import timezone
 
+from auditoria.servicios import AccionAuditoria, registrar
+
 from .models import Alerta, ParametroSistema
 from .reglas import (
     UMBRAL_POR_DEFECTO,
@@ -21,11 +23,11 @@ from .reglas import (
 CLAVE_UMBRAL = "umbral_alerta_grados"
 
 
-def _registrar_auditoria(usuario, accion, anterior, nuevo):
-    """PENDIENTE: conectar con registrar_auditoria() de Gustavo (módulo 6, RF-20).
-
-    Mientras tanto, ParametroSistema guarda quién y cuándo hizo el último cambio.
-    """
+def _registrar_auditoria(usuario, clave, anterior, nuevo):
+    """RF-20: el cambio de un parámetro queda en la bitácora de auditoría (contrato K-4)."""
+    # La clave del parámetro es el nombre del campo: así la bitácora dice qué parámetro cambió.
+    registrar(usuario, AccionAuditoria.MODIFICACION, "parametro_sistema",
+              antes={clave: anterior}, despues={clave: nuevo})
 
 
 class AlertaService:
@@ -51,7 +53,7 @@ class AlertaService:
                 clave=CLAVE_UMBRAL,
                 defaults={"valor": str(nuevo), "actualizado_por": usuario},
             )
-            _registrar_auditoria(usuario, "umbral_alerta", str(anterior), str(nuevo))
+            _registrar_auditoria(usuario, CLAVE_UMBRAL, str(anterior), str(nuevo))
         return nuevo
 
     @staticmethod
@@ -69,7 +71,7 @@ class AlertaService:
         # CAMPOS DE INSPECCION (ajustar aquí si Tomás usa otros nombres)
         severidad = severidad_alerta(
             inspeccion.estado.nombre,
-            inspeccion.angulo,
+            inspeccion.angulo_grados,
             inspeccion.limite_min_aplicado,
             inspeccion.limite_max_aplicado,
             inspeccion.umbral_aplicado,
@@ -78,7 +80,7 @@ class AlertaService:
             return None
         mensaje = mensaje_alerta(
             severidad,
-            inspeccion.angulo,
+            inspeccion.angulo_grados,
             inspeccion.limite_min_aplicado,
             inspeccion.limite_max_aplicado,
         )
