@@ -5,9 +5,9 @@ from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 
 from alertas.models import Alerta, ParametroSistema, SeveridadAlerta
-from auditoria.models import AccionAuditoria, EventoAuditoria
 from alertas.reglas import ADVERTENCIA, CRITICA, UMBRAL_POR_DEFECTO
 from alertas.servicios import CLAVE_UMBRAL, AlertaService
+from auditoria.models import AccionAuditoria, EventoAuditoria
 from tests.datos_monitoreo import crear_inspeccion, crear_lote, crear_usuario
 
 pytestmark = pytest.mark.django_db
@@ -125,4 +125,5 @@ def test_cambiar_el_umbral_queda_en_la_auditoria():
     evento = EventoAuditoria.objects.get(entidad="parametro_sistema")
     assert evento.usuario == supervisor
     assert evento.accion.nombre == AccionAuditoria.MODIFICACION
-    assert (evento.valor_previo, evento.valor_nuevo) == ({"umbral_alerta_grados": "2.00"}, {"umbral_alerta_grados": "3.00"})
+    assert evento.valor_previo == {"umbral_alerta_grados": "2.00"}
+    assert evento.valor_nuevo == {"umbral_alerta_grados": "3.00"}

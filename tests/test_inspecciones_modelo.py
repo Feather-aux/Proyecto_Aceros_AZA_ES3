@@ -7,7 +7,7 @@ Las restricciones se prueban contra la base de datos real (PostgreSQL): así se 
 que se cumplen aunque alguien escriba sin pasar por Django.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
@@ -22,7 +22,7 @@ from recetas.models import Receta
 
 pytestmark = pytest.mark.django_db
 
-CAPTURA = datetime(2026, 11, 14, 15, 0, tzinfo=timezone.utc)
+CAPTURA = datetime(2026, 11, 14, 15, 0, tzinfo=UTC)
 
 
 @pytest.fixture
@@ -89,9 +89,9 @@ def test_se_normalizan_el_id_externo_y_el_estado_de_origen(batch, receta):
 
 def test_el_ultimo_resultado_sale_primero(batch, receta):
     """Orden por defecto: la captura más reciente primero (RF-11)."""
-    crear_inspeccion(batch, receta, id_externo="I-1", capturada_en=datetime(2026, 11, 14, 15, 0, tzinfo=timezone.utc))
+    crear_inspeccion(batch, receta, id_externo="I-1", capturada_en=datetime(2026, 11, 14, 15, 0, tzinfo=UTC))
     nueva = crear_inspeccion(batch, receta, id_externo="I-2",
-                             capturada_en=datetime(2026, 11, 14, 15, 1, tzinfo=timezone.utc))
+                             capturada_en=datetime(2026, 11, 14, 15, 1, tzinfo=UTC))
 
     assert Inspeccion.objects.first() == nueva
 

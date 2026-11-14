@@ -10,8 +10,8 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
-from usuarios.permisos import TODOS, es_operador, rol_requerido
 from alertas.utiles import destino_seguro
+from usuarios.permisos import TODOS, es_operador, rol_requerido
 
 from . import selectores
 from .forms import FiltroHistorialForm

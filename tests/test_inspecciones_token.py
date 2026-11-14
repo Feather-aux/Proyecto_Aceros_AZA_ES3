@@ -4,7 +4,7 @@ Los estados Activo y Revocado los carga la migración 0004_datos_token_ingesta,
 que pytest-django ejecuta al crear la base de datos de prueba.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from django.db import IntegrityError, transaction
@@ -14,7 +14,7 @@ from inspecciones.servicios_tokens import crear_token, hash_token, revocar_token
 
 pytestmark = pytest.mark.django_db
 
-AHORA = datetime(2026, 11, 14, 12, 0, tzinfo=timezone.utc)
+AHORA = datetime(2026, 11, 14, 12, 0, tzinfo=UTC)
 
 
 def test_el_catalogo_inicial_coincide_con_las_constantes():
@@ -78,7 +78,7 @@ def test_revocar_dos_veces_conserva_la_primera_fecha():
     registro, _token = crear_token("Simulador planta")
     revocar_token(registro, ahora=AHORA)
 
-    revocar_token(registro, ahora=datetime(2026, 12, 1, tzinfo=timezone.utc))
+    revocar_token(registro, ahora=datetime(2026, 12, 1, tzinfo=UTC))
     registro.refresh_from_db()
 
     assert registro.revocado_en == AHORA

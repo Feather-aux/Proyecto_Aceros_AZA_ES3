@@ -152,8 +152,7 @@ def test_leer_rol_y_estado_no_hace_consultas_extra(django_assert_num_queries):
     usuario = Usuario.objects.get(email="ana@aza.cl")  # 1 consulta, con JOIN
 
     with django_assert_num_queries(0):
-        usuario.rol.nombre
-        usuario.estado.nombre
+        assert (usuario.rol.nombre, usuario.estado.nombre) == ("Operador", "Activo")
 
 
 # ---------- Token de recuperación ----------

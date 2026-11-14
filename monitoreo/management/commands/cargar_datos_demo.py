@@ -98,6 +98,7 @@ class Command(BaseCommand):
                         rol=Rol.objects.get(nombre=rol),
                     )
 
+        alertas = Alerta.objects.filter(inspeccion__in=demo).count()
         self.stdout.write(self.style.SUCCESS(
-            f"Listo: {demo.count()} inspecciones y {Alerta.objects.filter(inspeccion__in=demo).count()} alertas de demostración."
+            f"Listo: {demo.count()} inspecciones y {alertas} alertas de demostración."
         ))

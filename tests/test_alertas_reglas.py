@@ -7,7 +7,6 @@ from decimal import Decimal
 
 import pytest
 
-from inspecciones.servicios_ingesta import calcular_estado
 from alertas.reglas import (
     ADVERTENCIA,
     APROBADO,
@@ -18,6 +17,7 @@ from alertas.reglas import (
     severidad_alerta,
     validar_umbral,
 )
+from inspecciones.servicios_ingesta import calcular_estado
 
 LIM = (170, 190)  # límites de la receta de ejemplo
 

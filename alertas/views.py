@@ -13,10 +13,10 @@ from django.views.decorators.http import require_POST
 from monitoreo.presentacion import resumen
 from monitoreo.selectores import alertas_con_contexto
 from monitoreo.turnos import turno_actual
+from usuarios.permisos import SUPERVISION, TODOS, es_operador, rol_requerido
 
 from .forms import FormularioUmbral
 from .models import SeveridadAlerta
-from usuarios.permisos import SUPERVISION, TODOS, es_operador, rol_requerido
 from .reglas import formato_grados
 from .servicios import AlertaService
 from .utiles import destino_seguro

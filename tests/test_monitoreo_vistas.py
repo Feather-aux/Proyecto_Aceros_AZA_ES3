@@ -148,7 +148,7 @@ def test_historial_ordenado_del_mas_reciente(client, supervisor, lote_batch):
 
 def test_filtro_combinado_receta_y_fecha(client, supervisor, lote_batch):  # CP-14
     lote, batch = lote_batch
-    _, otro = crear_lote("L-002", receta=None)  # misma receta R-06
+    crear_lote("L-002", receta=None)  # otro lote con la misma receta R-06
     crear_inspeccion(batch, 181, minutos_atras=10)
     crear_inspeccion(batch, 182, minutos_atras=60 * 24 * 5)  # hace 5 días
     hoy = timezone.localdate().isoformat()

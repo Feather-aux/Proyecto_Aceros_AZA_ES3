@@ -130,7 +130,9 @@ def test_la_creacion_queda_en_la_auditoria_sin_contrasena(cliente_admin, admin):
     nueva = Usuario.objects.get(email="ana@aza.cl")
     assert evento.usuario == admin
     assert (evento.entidad, evento.entidad_id) == ("usuario", nueva.pk)
-    assert evento.valor_nuevo == {"nombre_completo": "Ana Pérez", "email": "ana@aza.cl", "rol": "Operador", "estado": "Activo"}
+    assert evento.valor_nuevo == {
+        "nombre_completo": "Ana Pérez", "email": "ana@aza.cl", "rol": "Operador", "estado": "Activo",
+    }
 
 
 @pytest.mark.parametrize("email", ["operador@aza.cl", "OPERADOR@AZA.CL"])

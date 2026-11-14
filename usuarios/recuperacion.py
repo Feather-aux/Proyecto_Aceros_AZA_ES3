@@ -35,7 +35,8 @@ def crear_token(usuario, ahora=None):
     """Crea un token nuevo para el usuario, anula los pendientes y devuelve el token REAL."""
     ahora = ahora or timezone.now()
     # Anular los enlaces anteriores que sigan vigentes: solo el último sirve.
-    TokenRecuperacion.objects.filter(usuario=usuario, usado_en__isnull=True, expira_en__gt=ahora).update(expira_en=ahora)
+    vigentes = TokenRecuperacion.objects.filter(usuario=usuario, usado_en__isnull=True, expira_en__gt=ahora)
+    vigentes.update(expira_en=ahora)
 
     token = secrets.token_urlsafe(32)  # 32 bytes aleatorios: imposible de adivinar
     TokenRecuperacion.objects.create(

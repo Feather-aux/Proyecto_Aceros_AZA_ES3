@@ -146,7 +146,8 @@ def test_registrar_evento_lote():
     lote = crear_lote()
     admin = Usuario.objects.create_user("admin@aza.cl", None, nombre_completo="Admin")
     evento = registrar_evento_lote(lote, TipoEventoLote.OBSERVACION, "Cambio de rodillo", usuario=admin)
-    assert (evento.tipo.nombre, evento.detalle, evento.usuario) == (TipoEventoLote.OBSERVACION, "Cambio de rodillo", admin)
+    assert evento.tipo.nombre == TipoEventoLote.OBSERVACION
+    assert (evento.detalle, evento.usuario) == ("Cambio de rodillo", admin)
     assert list(lote.eventos.all()) == [evento]
 
 
