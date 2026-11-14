@@ -48,6 +48,9 @@ INSTALLED_APPS = [
     'auditoria',
     'recetas',
     'produccion',
+    'alertas',
+    'monitoreo',
+    'provisorio', #temporal
     'inspecciones',
 ]
 

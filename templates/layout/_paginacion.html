@@ -1,0 +1,14 @@
+{# Requiere: pagina (Page de Django) y qs (filtros actuales, sin "pagina"). #}
+{% if pagina.paginator.num_pages > 1 %}
+<nav aria-label="Páginas" class="d-flex align-items-center justify-content-between mt-3">
+  <span class="small text-muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+  <div class="btn-group">
+    {% if pagina.has_previous %}
+      <a class="btn btn-outline-secondary btn-sm" href="?{% if qs %}{{ qs }}&{% endif %}pagina={{ pagina.previous_page_number }}">Anterior</a>
+    {% endif %}
+    {% if pagina.has_next %}
+      <a class="btn btn-outline-secondary btn-sm" href="?{% if qs %}{{ qs }}&{% endif %}pagina={{ pagina.next_page_number }}">Siguiente</a>
+    {% endif %}
+  </div>
+</nav>
+{% endif %}
