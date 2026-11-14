@@ -20,7 +20,9 @@ class AccionAuditoria(models.Model):
     MODIFICACION = "Modificación"
     ACTIVACION = "Activación"
     DESACTIVACION = "Desactivación"
-
+    CIERRE = "Cierre"
+    ELIMINACION = "Eliminación"
+    
     id = models.SmallAutoField(primary_key=True)
     nombre = models.CharField(max_length=40, unique=True)
 
