@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block titulo %}Recetas · Aceros AZA{% endblock %}
+
+{% block contenido %}
+<main class="container py-4">
+  <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Recetas</h1>
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-secondary btn-sm" href="{% url 'inicio' %}">Volver al inicio</a>
+      <a class="btn btn-success btn-sm" href="{% url 'recetas:crear' %}">Nueva receta</a>
+    </div>
+  </div>
+
+  {% for mensaje in messages %}
+    {% if mensaje.tags == "error" %}
+      <div class="alert alert-danger" role="alert">{{ mensaje }}</div>
+    {% else %}
+      <output class="alert alert-success d-block">{{ mensaje }}</output>
+    {% endif %}
+  {% endfor %}
+
+  <form method="get" class="card card-body mb-3" novalidate>
+    <div class="row g-2 align-items-end">
+      {% for campo in filtro %}
+        <div class="col-12 col-md">
+          <label for="{{ campo.id_for_label }}" class="form-label small mb-1">{{ campo.label }}</label>
+          {{ campo }}
+        </div>
+      {% endfor %}
+      <div class="col-12 col-md-auto">
+        <button type="submit" class="btn btn-success w-100">Buscar</button>
+      </div>
+    </div>
+  </form>
+
+  {% if pagina.object_list %}
+    <div class="table-responsive">
+      <table class="table table-sm table-striped align-middle bg-white">
+        <caption>{{ pagina.paginator.count }} receta(s). Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}.</caption>
+        <thead class="table-success">
+          <tr>
+            <th scope="col">Código</th>
+            <th scope="col" class="text-end">Espesor (mm)</th>
+            <th scope="col">Materialidad</th>
+            <th scope="col" class="text-end">Límites (°)</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="text-end">Lotes</th>
+            <th scope="col">Modificada</th>
+            <th scope="col"><span class="visually-hidden">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for receta in pagina %}
+            <tr>
+              <td class="fw-semibold">{{ receta.codigo }}</td>
+              <td class="text-end">{{ receta.espesor_mm }}</td>
+              <td>{{ receta.materialidad }}</td>
+              <td class="text-end text-nowrap">{{ receta.limite_min }} – {{ receta.limite_max }}</td>
+              <td>
+                {% if receta.habilitada %}
+                  <span class="badge text-bg-success">Habilitada</span>
+                {% else %}
+                  <span class="badge text-bg-secondary">Deshabilitada</span>
+                {% endif %}
+              </td>
+              <td class="text-end">{{ receta.cantidad_lotes }}</td>
+              <td class="small text-nowrap">{{ receta.modificada_en|date:"d-m-Y H:i" }}</td>
+              <td class="text-nowrap">
+                <a class="btn btn-outline-secondary btn-sm" href="{% url 'recetas:editar' receta.pk %}">Editar</a>
+                <form method="post" action="{% url 'recetas:estado' receta.pk %}" class="d-inline">
+                  {% csrf_token %}
+                  {% if receta.habilitada %}
+                    <input type="hidden" name="habilitada" value="0">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Deshabilitar</button>
+                  {% else %}
+                    <input type="hidden" name="habilitada" value="1">
+                    <button type="submit" class="btn btn-outline-success btn-sm">Habilitar</button>
+                  {% endif %}
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if pagina.has_other_pages %}
+      <nav aria-label="Páginas del listado de recetas">
+        <ul class="pagination">
+          {% if pagina.has_previous %}
+            <li class="page-item"><a class="page-link" href="{% querystring pagina=pagina.previous_page_number %}">Anterior</a></li>
+          {% endif %}
+          <li class="page-item active" aria-current="page"><span class="page-link">{{ pagina.number }}</span></li>
+          {% if pagina.has_next %}
+            <li class="page-item"><a class="page-link" href="{% querystring pagina=pagina.next_page_number %}">Siguiente</a></li>
+          {% endif %}
+        </ul>
+      </nav>
+    {% endif %}
+  {% else %}
+    <p class="alert alert-light border">No hay recetas que coincidan con la búsqueda.</p>
+  {% endif %}
+</main>
+{% endblock %}

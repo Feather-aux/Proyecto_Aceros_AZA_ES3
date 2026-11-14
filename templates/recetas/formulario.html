@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block titulo %}{% if receta %}Editar receta{% else %}Nueva receta{% endif %} · Aceros AZA{% endblock %}
+
+{% block contenido %}
+<main class="container py-4" style="max-width: 36rem;">
+  <h1 class="h3">{% if receta %}Editar receta {{ receta.codigo }}{% else %}Nueva receta{% endif %}</h1>
+
+  {% if receta %}
+    <p class="text-muted">El código no se puede cambiar: identifica la receta en el sistema de captura y en los reportes.
+      Los nuevos límites se aplican a las inspecciones siguientes; las ya registradas conservan los límites con que se evaluaron.</p>
+  {% else %}
+    <p class="text-muted">El límite mínimo debe ser menor que el máximo. Una receta habilitada queda disponible para crear lotes.</p>
+  {% endif %}
+
+  {% if formulario.non_field_errors %}
+    <div class="alert alert-danger" role="alert">{{ formulario.non_field_errors|join:" " }}</div>
+  {% endif %}
+
+  <form method="post" novalidate class="card card-body">
+    {% csrf_token %}
+    {% for campo in formulario %}
+      {% if campo.widget_type == "checkbox" %}
+        <div class="form-check mb-3">
+          {{ campo }}
+          <label for="{{ campo.id_for_label }}" class="form-check-label">{{ campo.label }}</label>
+        </div>
+      {% else %}
+        <div class="mb-3">
+          <label for="{{ campo.id_for_label }}" class="form-label">{{ campo.label }}</label>
+          {{ campo }}
+          {% if campo.help_text %}
+            <div id="{{ campo.auto_id }}_helptext" class="form-text">{{ campo.help_text }}</div>
+          {% endif %}
+          {% if campo.errors %}
+            <div id="{{ campo.auto_id }}_error" class="text-danger small">{{ campo.errors|join:" " }}</div>
+          {% endif %}
+        </div>
+      {% endif %}
+    {% endfor %}
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-success">{% if receta %}Guardar cambios{% else %}Crear receta{% endif %}</button>
+      <a class="btn btn-outline-secondary" href="{% url 'recetas:lista' %}">Cancelar</a>
+    </div>
+  </form>
+</main>
+{% endblock %}
