@@ -42,7 +42,8 @@ class Command(BaseCommand):
     def handle(self, *args, **opciones):
         demo = Inspeccion.objects.filter(batch__lote__codigo__startswith=PREFIJO)
         if opciones["borrar"]:
-            Alerta.objects.filter(inspeccion__in=demo).delete()  # QuerySet.delete: solo datos de demo
+            # RN-07: las alertas no se borran; esta vía especial existe solo para los datos DEMO-.
+            Alerta.objects.filter(inspeccion__in=demo).borrar_datos_de_demostracion()
             demo.delete()
             Batch.objects.filter(lote__codigo__startswith=PREFIJO).delete()
             Lote.objects.filter(codigo__startswith=PREFIJO).delete()
