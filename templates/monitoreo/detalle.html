@@ -1,0 +1,32 @@
+{% extends "layout/app.html" %}
+
+{% block titulo %}Inspección {{ i.id }} · Aceros AZA{% endblock %}
+
+{% block pagina %}
+<a class="btn btn-outline-secondary btn-sm mb-3" href="{{ volver }}">&larr; Volver</a>
+<h1 class="h3 mb-3">Detalle de inspección #{{ i.id }}</h1>
+
+{% if i.alerta %}
+<div class="alert alert-{{ i.alerta.clase }}" role="alert">
+  <strong>{{ i.alerta.titulo }}.</strong> {{ i.alerta.mensaje }}
+  {% if alerta.visualizada %}<br><small>Visualizada por {{ alerta.visualizada_por.nombre_completo }} el {{ alerta.visualizada_en|date:"d-m-Y H:i" }}.</small>{% endif %}
+</div>
+{% endif %}
+
+<div class="card shadow-sm">
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+      <span class="display-5 fw-semibold">{{ i.angulo }}</span>
+      <span class="badge fs-6 text-bg-{{ i.clase_estado }}">{{ i.estado_texto }}</span>
+    </div>
+    <dl class="row mb-0">
+      <dt class="col-sm-3">Captura</dt><dd class="col-sm-9">{{ i.fecha }} {{ i.hora }}</dd>
+      <dt class="col-sm-3">Lote / batch</dt><dd class="col-sm-9">{{ i.lote }} / {{ i.batch }}</dd>
+      <dt class="col-sm-3">Receta</dt><dd class="col-sm-9">{{ i.receta }}</dd>
+      <dt class="col-sm-3">Límites aplicados</dt><dd class="col-sm-9">{{ i.limites }}</dd>
+      <dt class="col-sm-3">Umbral preventivo aplicado</dt><dd class="col-sm-9">{{ i.umbral }}</dd>
+    </dl>
+  </div>
+</div>
+<p class="small text-muted mt-3">Los límites y el umbral son los vigentes al momento de la captura: cambiar la receta después no altera este resultado.</p>
+{% endblock %}

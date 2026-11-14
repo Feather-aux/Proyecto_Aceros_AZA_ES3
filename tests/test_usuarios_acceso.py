@@ -4,7 +4,7 @@ Cubre: CU-01 (flujos alternativos 1 y 2) · RF-01 · RNF-01 · HU01 · CP-02 y C
 El paso del tiempo se simula pasando `ahora` a `autenticar()`: así no hay que esperar 15 minutos.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -15,7 +15,7 @@ pytestmark = pytest.mark.django_db
 
 CLAVE = "Zx9qLm2vTb"
 EMAIL = "ana@aza.cl"
-AHORA = datetime(2026, 11, 3, 12, 0, tzinfo=timezone.utc)  # instante fijo: pruebas predecibles
+AHORA = datetime(2026, 11, 3, 12, 0, tzinfo=UTC)  # instante fijo: pruebas predecibles
 
 
 def crear_usuario(**extra):

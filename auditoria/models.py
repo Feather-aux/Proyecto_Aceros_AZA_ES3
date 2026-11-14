@@ -22,7 +22,7 @@ class AccionAuditoria(models.Model):
     DESACTIVACION = "Desactivación"
     CIERRE = "Cierre"
     ELIMINACION = "Eliminación"
-    
+
     id = models.SmallAutoField(primary_key=True)
     nombre = models.CharField(max_length=40, unique=True)
 
@@ -84,7 +84,8 @@ class EventoAuditoria(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.ocurrido_en:%d-%m-%Y %H:%M} · {self.usuario} · {self.accion} · {self.entidad} {self.entidad_id or ''}"
+        fecha = f"{self.ocurrido_en:%d-%m-%Y %H:%M}"
+        return f"{fecha} · {self.usuario} · {self.accion} · {self.entidad} {self.entidad_id or ''}"
 
     def save(self, *args, **kwargs):
         if self.pk is not None:

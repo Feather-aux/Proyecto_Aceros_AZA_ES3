@@ -1,0 +1,28 @@
+{% extends "layout/app.html" %}
+
+{% block titulo %}Umbral de alerta · Aceros AZA{% endblock %}
+
+{% block pagina %}
+<h1 class="h3 mb-1">Umbral de alerta preventiva</h1>
+<p class="text-muted">Distancia (en grados) a un límite de la receta desde la cual un resultado aprobado genera una alerta cercana. Se aplica a las inspecciones que lleguen desde ahora; las anteriores conservan el umbral con que se evaluaron.</p>
+
+<div class="card shadow-sm" style="max-width: 32rem;">
+  <div class="card-body">
+    <p class="mb-3">Valor vigente: <strong>{{ actual }}</strong>
+      {# El valor inicial lo carga una migración (sin persona): eso no es un «cambio». #}
+      {% if cambio.modificado_por %}<br><span class="small text-muted">Último cambio: {{ cambio.modificado_en|date:"d-m-Y H:i" }} por {{ cambio.modificado_por.nombre_completo }}.</span>
+      {% else %}<br><span class="small text-muted">Valor inicial del sistema: aún nadie lo ha cambiado.</span>{% endif %}
+    </p>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <div class="mb-3">
+        <label for="{{ formulario.umbral.id_for_label }}" class="form-label">{{ formulario.umbral.label }}</label>
+        {{ formulario.umbral }}
+        {% for error in formulario.umbral.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+        <div class="form-text">{{ formulario.umbral.help_text }}</div>
+      </div>
+      <button type="submit" class="btn btn-primary">Guardar umbral</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

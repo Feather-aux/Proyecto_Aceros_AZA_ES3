@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{# Marco común de las páginas con sesión iniciada: márgenes y mensajes (éxito o error). #}
+{# Cada página escribe en el bloque «pagina». Un formulario angosto agrega en el bloque «ancho»: style="max-width: 36rem;" #}
+
+{% block contenido %}
+<main class="container py-4"{% block ancho %}{% endblock %}>
+  {% for mensaje in messages %}
+    {% if mensaje.tags == "error" %}
+      <div class="alert alert-danger" role="alert">{{ mensaje }}</div>
+    {% else %}
+      <output class="alert alert-success d-block">{{ mensaje }}</output>
+    {% endif %}
+  {% endfor %}
+  {% block pagina %}{% endblock %}
+</main>
+{% endblock %}

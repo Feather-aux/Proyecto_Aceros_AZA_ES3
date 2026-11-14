@@ -141,7 +141,9 @@ def crear_usuario(request):
                 datos["nombre_completo"], datos["email"], datos["rol"],
                 por=request.user, construir_enlace=_constructor_de_enlaces(request), request=request,
             )
-            messages.success(request, f"Cuenta creada. Se envió a {usuario.email} el enlace para definir la contraseña.")
+            messages.success(
+                request, f"Cuenta creada. Se envió a {usuario.email} el enlace para definir la contraseña.",
+            )
             return redirect("lista_usuarios")
     else:
         formulario = FormularioNuevoUsuario()

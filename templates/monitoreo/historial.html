@@ -1,0 +1,62 @@
+{% extends "layout/app.html" %}
+
+{% block titulo %}Historial · Aceros AZA{% endblock %}
+
+{% block pagina %}
+<h1 class="h3 mb-1">Historial de inspecciones</h1>
+{% if operador %}
+  <p class="text-muted">Se muestran solo las inspecciones de tu turno actual ({{ turno }}, {{ turno_inicio|date:"d-m-Y H:i" }} a {{ turno_fin|date:"H:i" }}).</p>
+{% else %}
+  <p class="text-muted">Consulta histórica con filtros combinados. Las fechas se interpretan en hora de Santiago.</p>
+{% endif %}
+
+<form method="get" class="card card-body shadow-sm mb-4">
+  {% if formulario.non_field_errors %}
+    <div class="alert alert-danger" role="alert">{{ formulario.non_field_errors|join:" " }}</div>
+  {% endif %}
+  <div class="row g-3">
+    <div class="col-md-3"><label class="form-label" for="{{ formulario.desde.id_for_label }}">{{ formulario.desde.label }}</label>{{ formulario.desde }}{{ formulario.desde.errors }}</div>
+    <div class="col-md-3"><label class="form-label" for="{{ formulario.hasta.id_for_label }}">{{ formulario.hasta.label }}</label>{{ formulario.hasta }}{{ formulario.hasta.errors }}</div>
+    <div class="col-md-2"><label class="form-label" for="{{ formulario.lote.id_for_label }}">{{ formulario.lote.label }}</label>{{ formulario.lote }}</div>
+    <div class="col-md-2"><label class="form-label" for="{{ formulario.receta.id_for_label }}">{{ formulario.receta.label }}</label>{{ formulario.receta }}</div>
+    <div class="col-md-2"><label class="form-label" for="{{ formulario.estado.id_for_label }}">{{ formulario.estado.label }}</label>{{ formulario.estado }}</div>
+  </div>
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
+    {% if not operador %}
+      <div class="form-check">{{ formulario.solo_turno }}<label class="form-check-label" for="{{ formulario.solo_turno.id_for_label }}">{{ formulario.solo_turno.label }} ({{ turno }})</label></div>
+    {% else %}<span></span>{% endif %}
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-secondary" href="{% url 'monitoreo:historial' %}">Limpiar</a>
+      <button type="submit" class="btn btn-primary">Aplicar filtros</button>
+    </div>
+  </div>
+</form>
+
+<div class="card shadow-sm">
+  <div class="card-header bg-white d-flex justify-content-between">
+    <strong>Resultados</strong><span class="text-muted small">{{ total }} inspecciones</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr><th scope="col">Fecha y hora</th><th scope="col">Lote / batch</th><th scope="col">Receta</th><th scope="col" class="text-end">Ángulo</th><th scope="col">Estado</th><th scope="col"></th></tr>
+      </thead>
+      <tbody>
+        {% for i in filas %}
+        <tr>
+          <td>{{ i.fecha }} {{ i.hora }}</td>
+          <td>{{ i.lote }} / {{ i.batch }}</td>
+          <td>{{ i.receta }}</td>
+          <td class="text-end">{{ i.angulo }}</td>
+          <td>{% include "monitoreo/_estado.html" %}{% if i.alerta and i.alerta.severidad == 'Advertencia' %} <span class="badge text-bg-warning">Alerta cercana</span>{% endif %}</td>
+          <td class="text-end"><a class="btn btn-outline-secondary btn-sm" href="{% url 'monitoreo:detalle' i.id %}?volver={{ volver|urlencode }}">Ver detalle</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No hay inspecciones que coincidan con los filtros.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "layout/_paginacion.html" %}
+{% endblock %}

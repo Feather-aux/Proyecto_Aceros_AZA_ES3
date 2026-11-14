@@ -71,5 +71,7 @@ def cambiar_estado(request, pk):
     else:
         lotes = receta.lotes.count()
         aviso = f" Los {lotes} lote(s) que ya la usan la conservan." if lotes else ""
-        messages.success(request, f"La receta {receta.codigo} quedó deshabilitada: no se podrán crear lotes nuevos con ella.{aviso}")
+        messages.success(
+            request, f"La receta {receta.codigo} quedó deshabilitada: no se podrán crear lotes nuevos con ella.{aviso}",
+        )
     return redirect(RECETAS_LISTA_URL)

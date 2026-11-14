@@ -1,0 +1,60 @@
+{% extends "layout/app.html" %}
+{% load static %}
+
+{% block titulo %}Monitoreo en curso · Aceros AZA{% endblock %}
+
+{% block pagina %}
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">Monitoreo en curso</h1>
+    <p class="text-muted mb-0">Último resultado de inspección del lote en producción.</p>
+  </div>
+  <form method="get" class="d-flex gap-2 align-items-end">
+    <div>
+      <label for="lote" class="form-label small mb-1">Lote</label>
+      <select name="lote" id="lote" class="form-select form-select-sm" onchange="this.form.submit()">
+        <option value="">Todos los lotes abiertos</option>
+        {% for l in lotes %}<option value="{{ l.pk }}" {% if lote and lote.pk == l.pk %}selected{% endif %}>{{ l.codigo }}</option>{% endfor %}
+      </select>
+    </div>
+    <noscript><button class="btn btn-sm btn-outline-secondary">Aplicar</button></noscript>
+  </form>
+</div>
+
+<div id="panel-monitoreo" data-url="{{ url_datos }}" data-cada="{{ refresco_ms }}">
+
+  <div id="alerta-banner" class="alert {% if ultimo.alerta %}alert-{{ ultimo.alerta.clase }}{% endif %}" role="alert" {% if not ultimo.alerta %}hidden{% endif %}>
+    <strong data-campo="alerta_titulo">{{ ultimo.alerta.titulo }}</strong>
+    <span data-campo="alerta_mensaje">{{ ultimo.alerta.mensaje }}</span>
+  </div>
+
+  <div id="bloque-vacio" class="alert alert-secondary" {% if ultimo %}hidden{% endif %}>
+    Sin datos para el lote actual.
+  </div>
+
+  <div id="bloque-datos" class="card shadow-sm" {% if not ultimo %}hidden{% endif %}>
+    <div class="card-body">
+      <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+        <span class="display-4 fw-semibold" data-campo="angulo">{{ ultimo.angulo }}</span>
+        <span class="badge fs-6 text-bg-{{ ultimo.clase_estado|default:'secondary' }}" data-campo="estado">{{ ultimo.estado_texto }}</span>
+      </div>
+      <dl class="row mb-0">
+        <dt class="col-sm-3">Hora de captura</dt>
+        <dd class="col-sm-9"><span data-campo="fecha">{{ ultimo.fecha }}</span> <span data-campo="hora">{{ ultimo.hora }}</span></dd>
+        <dt class="col-sm-3">Lote / batch</dt>
+        <dd class="col-sm-9"><span data-campo="lote">{{ ultimo.lote }}</span> / <span data-campo="batch">{{ ultimo.batch }}</span></dd>
+        <dt class="col-sm-3">Receta</dt>
+        <dd class="col-sm-9" data-campo="receta">{{ ultimo.receta }}</dd>
+        <dt class="col-sm-3">Límites aplicados</dt>
+        <dd class="col-sm-9" data-campo="limites">{{ ultimo.limites }}</dd>
+      </dl>
+      <a class="btn btn-outline-secondary btn-sm mt-3" data-campo="detalle"
+         {% if ultimo %}href="{% url 'monitoreo:detalle' ultimo.id %}"{% endif %}>Ver detalle</a>
+    </div>
+  </div>
+
+  <output class="d-block small mt-2 mb-0 text-muted" id="estado-conexion">Se actualiza automáticamente cada {{ refresco_s }} segundos.</output>
+</div>
+
+<script src="{% static 'js/monitoreo.js' %}"></script>
+{% endblock %}

@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
 </head>
 <body class="bg-light">
+  {% block menu %}{% if user.is_authenticated %}{% include "layout/menu.html" %}{% endif %}{% endblock %}
   {% block contenido %}{% endblock %}
 </body>
 </html>

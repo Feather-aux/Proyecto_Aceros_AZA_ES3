@@ -6,7 +6,7 @@ Tres grupos:
 - La pantalla de consulta: permisos, filtros y paginación.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from unittest import mock
 
@@ -133,9 +133,8 @@ def test_el_trigger_rechaza_sql_escrito_a_mano(admin):
     evento = registrar(admin, AccionAuditoria.CREACION, "usuario", 7)
     for sql in ("UPDATE evento_auditoria SET entidad = 'x' WHERE id = %s",
                 "DELETE FROM evento_auditoria WHERE id = %s"):
-        with pytest.raises(DatabaseError, match="solo escritura"):
-            with transaction.atomic(), connection.cursor() as cursor:
-                cursor.execute(sql, [evento.pk])
+        with pytest.raises(DatabaseError, match="solo escritura"), transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute(sql, [evento.pk])
     evento.refresh_from_db()
     assert evento.entidad == "usuario"
 
@@ -156,8 +155,8 @@ def test_restablecer_la_contrasena_queda_en_la_bitacora(client):
     usuario = crear(Rol.OPERADOR, "ana@aza.cl")
     client.post("/accounts/recuperar/", {"email": "ana@aza.cl"})
     token = re.search(r"/accounts/recuperar/([\w-]+)/", mail.outbox[-1].body).group(1)
-    client.post(f"/accounts/recuperar/{token}/", {"new_password1": "Acero2026Planta", "new_password2": "Acero2026Planta"},
-                REMOTE_ADDR="192.168.1.20")
+    claves = {"new_password1": "Acero2026Planta", "new_password2": "Acero2026Planta"}
+    client.post(f"/accounts/recuperar/{token}/", claves, REMOTE_ADDR="192.168.1.20")
 
     evento = EventoAuditoria.objects.get()
     assert evento.usuario == usuario
@@ -166,7 +165,7 @@ def test_restablecer_la_contrasena_queda_en_la_bitacora(client):
     assert evento.ip_origen == "192.168.1.20"
     # Nunca se guarda una contraseña ni su hash en la bitácora.
     texto = str(evento.valor_previo) + str(evento.valor_nuevo)
-    assert "Acero2026Planta" not in texto 
+    assert "Acero2026Planta" not in texto
     assert "pbkdf2" not in texto
 
 
@@ -221,9 +220,9 @@ def test_filtrar_por_accion_y_por_entidad(client, admin):
 
 
 def test_filtrar_por_rango_de_fechas(client, admin):
-    evento_en(datetime(2026, 11, 1, 15, 0, tzinfo=timezone.utc), admin)
-    evento_en(datetime(2026, 11, 5, 15, 0, tzinfo=timezone.utc), admin)
-    evento_en(datetime(2026, 11, 9, 15, 0, tzinfo=timezone.utc), admin)
+    evento_en(datetime(2026, 11, 1, 15, 0, tzinfo=UTC), admin)
+    evento_en(datetime(2026, 11, 5, 15, 0, tzinfo=UTC), admin)
+    evento_en(datetime(2026, 11, 9, 15, 0, tzinfo=UTC), admin)
     client.force_login(admin)
     respuesta = client.get(LISTA, {"desde": "2026-11-02", "hasta": "2026-11-08"})
     assert respuesta.context["pagina"].paginator.count == 1

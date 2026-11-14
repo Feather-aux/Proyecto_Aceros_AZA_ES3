@@ -38,13 +38,14 @@ class FormularioLogin(forms.Form):
         if email and password:
             self.resultado = autenticar(email, password, self.request)
             if self.resultado.bloqueado:
+                minutos = self.resultado.minutos_restantes
                 raise forms.ValidationError(
-                    f"Cuenta bloqueada temporalmente. Intente nuevamente en {self.resultado.minutos_restantes} minuto(s)."
+                    f"Cuenta bloqueada temporalmente. Intente nuevamente en {minutos} minuto(s)."
                 )
             if not self.resultado.exitoso:
                 raise forms.ValidationError("Credenciales incorrectas.")
         return datos
-    
+
 
 class FormularioSolicitudRecuperacion(forms.Form):
     """CU-02, paso 1: la persona escribe su correo para recibir el enlace."""

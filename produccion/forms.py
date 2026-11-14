@@ -20,7 +20,9 @@ class FormularioNuevoLote(forms.Form):
 
     codigo = forms.CharField(
         label="Código del lote", max_length=30,
-        widget=forms.TextInput(attrs={"class": "form-control", "autocomplete": "off", "placeholder": "Ej.: L-2026-001"}),
+        widget=forms.TextInput(attrs={
+            "class": "form-control", "autocomplete": "off", "placeholder": "Ej.: L-2026-001",
+        }),
     )
     receta = forms.ModelChoiceField(
         label="Receta",

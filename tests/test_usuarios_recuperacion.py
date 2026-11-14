@@ -6,7 +6,7 @@ Dos niveles, igual que con el login:
 """
 
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from django.core import mail
@@ -25,7 +25,7 @@ pytestmark = pytest.mark.django_db
 
 CLAVE = "Zx9qLm2vTb"
 NUEVA = "Acero2026Planta"
-AHORA = datetime(2026, 11, 10, 12, 0, tzinfo=timezone.utc)
+AHORA = datetime(2026, 11, 10, 12, 0, tzinfo=UTC)
 
 
 @pytest.fixture
