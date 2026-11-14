@@ -23,4 +23,5 @@ urlpatterns = [
     path("lotes/", include("produccion.urls")),
     path("monitoreo/", include("monitoreo.urls")),
     path("alertas/", include("alertas.urls")),
+    path("api/v1/", include("inspecciones.api.urls")),
 ]

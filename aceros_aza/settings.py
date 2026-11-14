@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework',
     'usuarios',
     'auditoria',
     'recetas',
@@ -159,3 +160,16 @@ SESSION_COOKIE_AGE = 30 * 60        # la sesión expira tras 30 min sin activida
 SESSION_SAVE_EVERY_REQUEST = True   # cada petición renueva el plazo: expiración por inactividad
 SESSION_COOKIE_SECURE = not DEBUG   # la cookie solo viaja por HTTPS fuera de desarrollo
 CSRF_COOKIE_SECURE = not DEBUG
+
+# --- API REST (Django REST Framework) ---
+# Por defecto la API está CERRADA: sin autenticación ni permisos, toda petición se rechaza.
+# Cada vista declara su propia autenticación (la ingesta usa TokenIngesta, RF-06).
+# Solo JSON: sin la «API navegable» de DRF, que expondría formularios en producción.
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "UNAUTHENTICATED_USER": None,  # no usa django.contrib.auth para el sistema de captura
+    "COERCE_DECIMAL_TO_STRING": False,  # los ángulos salen como número JSON (183.4), no como texto
+}
