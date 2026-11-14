@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     'auditoria',
     'recetas',
     'produccion',
+    'inspecciones',
 ]
 
 # Modelo de usuario propio: debe definirse ANTES de la primera migración.
