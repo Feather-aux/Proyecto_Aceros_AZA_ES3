@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block titulo %}Auditoría · Aceros AZA{% endblock %}
+
+{% block contenido %}
+<main class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Bitácora de auditoría</h1>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'inicio' %}">Volver al inicio</a>
+  </div>
+  <p class="text-muted">Registro de solo lectura de las acciones administrativas (RF-20). Ningún rol puede modificarlo ni borrarlo.</p>
+
+  <form method="get" class="card card-body mb-3" novalidate>
+    {% if filtro.non_field_errors %}
+      <div class="alert alert-danger" role="alert">{{ filtro.non_field_errors|join:" " }}</div>
+    {% endif %}
+    <div class="row g-2 align-items-end">
+      {% for campo in filtro %}
+        <div class="col-12 col-md">
+          <label for="{{ campo.id_for_label }}" class="form-label small mb-1">{{ campo.label }}</label>
+          {{ campo }}
+        </div>
+      {% endfor %}
+      <div class="col-12 col-md-auto">
+        <button type="submit" class="btn btn-success w-100">Filtrar</button>
+      </div>
+    </div>
+  </form>
+
+  {% if filas %}
+    <div class="table-responsive">
+      <table class="table table-sm table-striped align-middle bg-white">
+        <caption>{{ pagina.paginator.count }} evento(s). Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}.</caption>
+        <thead class="table-success">
+          <tr>
+            <th scope="col">Fecha y hora</th>
+            <th scope="col">Usuario</th>
+            <th scope="col">Acción</th>
+            <th scope="col">Registro</th>
+            <th scope="col">Cambios (antes → después)</th>
+            <th scope="col">IP</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for evento, cambios in filas %}
+            <tr>
+              <td class="text-nowrap">{{ evento.ocurrido_en|date:"d-m-Y H:i:s" }}</td>
+              <td>{{ evento.usuario.nombre_completo }}<br><span class="small text-muted">{{ evento.usuario.email }}</span></td>
+              <td>{{ evento.accion }}</td>
+              <td>{{ evento.entidad }}{% if evento.entidad_id %} #{{ evento.entidad_id }}{% endif %}</td>
+              <td>
+                {% for campo, previo, nuevo in cambios %}
+                  <div><strong>{{ campo }}</strong>: {{ previo|default_if_none:"—" }} → {{ nuevo|default_if_none:"—" }}</div>
+                {% empty %}
+                  <span class="text-muted">—</span>
+                {% endfor %}
+              </td>
+              <td class="small">{{ evento.ip_origen|default:"—" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if pagina.has_other_pages %}
+      <nav aria-label="Páginas de la bitácora">
+        <ul class="pagination">
+          {% if pagina.has_previous %}
+            <li class="page-item"><a class="page-link" href="{% querystring pagina=pagina.previous_page_number %}">Anterior</a></li>
+          {% endif %}
+          <li class="page-item active" aria-current="page"><span class="page-link">{{ pagina.number }}</span></li>
+          {% if pagina.has_next %}
+            <li class="page-item"><a class="page-link" href="{% querystring pagina=pagina.next_page_number %}">Siguiente</a></li>
+          {% endif %}
+        </ul>
+      </nav>
+    {% endif %}
+  {% else %}
+    <p class="alert alert-light border">No hay eventos que coincidan con los filtros.</p>
+  {% endif %}
+</main>
+{% endblock %}

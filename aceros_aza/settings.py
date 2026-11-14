@@ -45,6 +45,9 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'usuarios',
+    'auditoria',
+    'recetas',
+    'produccion',
     'inspecciones',
 ]
 
@@ -100,20 +103,21 @@ DATABASES = {
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
 
 AUTH_PASSWORD_VALIDATORS = [
-    {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+    {   # Rechaza contraseñas parecidas al correo o al nombre del usuario.
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
+        "OPTIONS": {"user_attributes": ("email", "nombre_completo")},
     },
-    {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+    {   # ES2 §6.1: mínimo 10 caracteres (el valor por defecto de Django es 8).
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 10},
     },
-    {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+    {   # Rechaza las contraseñas más comunes ("password123", etc.).
+        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
     },
-    {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+    {   # ES2 §6.1: mayúscula, minúscula y número (validador propio).
+        "NAME": "usuarios.validadores.ComplejidadContrasenaValidator",
     },
 ]
-
 
 # Internationalization
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
@@ -143,6 +147,9 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+# Remitente de los correos del sistema (recuperación de contraseña, CU-02).
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "no-responder@aceros-aza.local")
 
    # --- Acceso y sesión ---
 LOGIN_URL = "login"                 # a dónde envía @login_required a quien no ha iniciado sesión
