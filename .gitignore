@@ -6,3 +6,6 @@ db.sqlite3
 staticfiles/
 .vscode/
 .idea/
+
+# Cola local del simulador (módulo 7): datos de cada equipo, no del repositorio
+cola_simulador*.sqlite3

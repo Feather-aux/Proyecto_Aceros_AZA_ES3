@@ -121,11 +121,22 @@ class Generador:
 
     # ---------- resultado completo ----------
 
-    def siguiente(self):
-        """Devuelve el próximo resultado como diccionario del contrato K-7."""
+    @property
+    def numero_actual(self):
+        """Número del último batch entregado por siguiente() (para guardarlo en la cola)."""
+        return self._numero - 1
+
+    def siguiente(self, capturada_en=None):
+        """Devuelve el próximo resultado como diccionario del contrato K-7.
+
+        Por defecto la hora de captura es sintética (inicio + un intervalo por batch). El
+        programa en tiempo real pasa `capturada_en` con la hora del reloj al generar.
+        """
         c = self.config
         numero = self._numero
         self._numero += 1
+        if capturada_en is not None and capturada_en.tzinfo is None:
+            raise ValueError("capturada_en debe tener zona horaria.")
 
         angulo = self.angulo(self.elegir_tipo())
         dentro = c.limite_min <= angulo <= c.limite_max
@@ -135,7 +146,7 @@ class Generador:
             "codigoLote": c.codigo_lote,
             "codigoBatch": codigo_batch,
             "anguloGrados": float(angulo),     # número JSON; con 2 decimales se representa exacto al leerlo
-            "timestampCaptura": (c.inicio + (numero - c.primer_batch) * c.intervalo).isoformat(),
+            "timestampCaptura": (capturada_en or c.inicio + (numero - c.primer_batch) * c.intervalo).isoformat(),
             "estadoOrigen": ORIGEN_OK if dentro else ORIGEN_NOK,
         }
 

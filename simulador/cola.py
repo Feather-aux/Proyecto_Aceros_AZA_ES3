@@ -36,6 +36,10 @@ CREATE TABLE IF NOT EXISTS descartado (
     detalle       TEXT NOT NULL,                      -- por qué lo rechazó la API (400)
     descartado_en TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS contador (
+    codigo_lote  TEXT PRIMARY KEY,                    -- último número de batch generado por lote
+    ultimo_batch INTEGER NOT NULL                     -- al reiniciar, se continúa desde aquí (RN-05)
+);
 """
 
 
@@ -88,14 +92,31 @@ class ColaLocal:
     # ---------- escritura ----------
     # Cada método confirma (commit) al terminar: si el programa se corta, lo ya hecho queda en el archivo.
 
-    def agregar(self, resultado):
-        """Guarda un resultado. Devuelve False si ya estaba en la cola (no se duplica)."""
+    def agregar(self, resultado, numero_batch=None):
+        """Guarda un resultado. Devuelve False si ya estaba en la cola (no se duplica).
+
+        Si se indica `numero_batch`, en la MISMA transacción se anota como último batch del
+        lote: así, tras un reinicio, el simulador nunca vuelve a usar un número ya generado.
+        Si se repitiera, la API respondería 409 y la medición nueva se perdería en silencio.
+        """
         with self._conexion:
             cursor = self._conexion.execute(
                 "INSERT OR IGNORE INTO pendiente (clave, datos, encolado_en) VALUES (?, ?, ?)",
                 (clave_de(resultado), json.dumps(resultado, ensure_ascii=False), _ahora()),
             )
+            if numero_batch is not None:
+                self._conexion.execute(
+                    "INSERT INTO contador (codigo_lote, ultimo_batch) VALUES (?, ?) "
+                    "ON CONFLICT (codigo_lote) DO UPDATE SET ultimo_batch = MAX(ultimo_batch, excluded.ultimo_batch)",
+                    (resultado["codigoLote"], numero_batch),
+                )
         return cursor.rowcount == 1
+
+    def ultimo_batch(self, codigo_lote):
+        """Último número de batch generado para ese lote (0 si nunca se generó uno)."""
+        fila = self._conexion.execute(
+            "SELECT ultimo_batch FROM contador WHERE codigo_lote = ?", (codigo_lote,)).fetchone()
+        return fila[0] if fila else 0
 
     def quitar(self, pendiente_id):
         with self._conexion:
