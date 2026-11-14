@@ -190,24 +190,10 @@ def test_el_token_no_aparece_al_mostrar_el_cliente():
 
 # ---------- API real (de punta a punta) ----------
 # live_server corre el sistema en otro hilo, con su propia conexión a la base: necesita
-# transaction=True (datos realmente guardados). Esas pruebas vacían las tablas al terminar,
-# así que antes de cada una se vuelven a cargar los catálogos con las mismas funciones
-# «cargar_*» de las migraciones de datos (todas usan get_or_create: repetirlas no duplica).
-# No se usa serialized_rollback: choca con otras pruebas transaccionales de la suite.
+# transaction=True (datos realmente guardados). El fixture `catalogos` (tests/conftest.py)
+# vuelve a cargar los catálogos que esas pruebas vacían al terminar.
 
 punta_a_punta = pytest.mark.django_db(transaction=True)
-
-
-@pytest.fixture
-def catalogos():
-    from django.apps import apps
-    from django.db.migrations.loader import MigrationLoader
-    from django.db.migrations.operations import RunPython
-
-    for migracion in MigrationLoader(None, ignore_no_migrations=True).disk_migrations.values():
-        for operacion in migracion.operations:
-            if isinstance(operacion, RunPython) and operacion.code.__name__.startswith("cargar"):
-                operacion.code(apps, None)
 
 
 @pytest.fixture
