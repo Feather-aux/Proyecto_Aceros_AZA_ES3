@@ -12,6 +12,7 @@
     <nav aria-label="Administración" class="mb-3 d-flex gap-2">
       <a class="btn btn-success" href="{% url 'lista_usuarios' %}">Gestionar usuarios</a>
       <a class="btn btn-success" href="{% url 'recetas:lista' %}">Gestionar recetas</a>
+      <a class="btn btn-success" href="{% url 'produccion:lista' %}">Gestionar lotes</a>
       <a class="btn btn-outline-success" href="{% url 'auditoria:lista' %}">Bitácora de auditoría</a>
     </nav>
   {% endif %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block titulo %}Nuevo lote · Aceros AZA{% endblock %}
+
+{% block contenido %}
+<main class="container py-4" style="max-width: 36rem;">
+  <h1 class="h3">Nuevo lote</h1>
+  <p class="text-muted">Solo aparecen las recetas habilitadas. El lote queda abierto desde ahora, en el turno en curso,
+    y conserva su receta aunque más adelante se deshabilite.</p>
+
+  {% if formulario.non_field_errors %}
+    <div class="alert alert-danger" role="alert">{{ formulario.non_field_errors|join:" " }}</div>
+  {% endif %}
+
+  <form method="post" novalidate class="card card-body">
+    {% csrf_token %}
+    {% for campo in formulario %}
+      <div class="mb-3">
+        <label for="{{ campo.id_for_label }}" class="form-label">{{ campo.label }}</label>
+        {{ campo }}
+        {% if campo.errors %}
+          <div id="{{ campo.auto_id }}_error" class="text-danger small">{{ campo.errors|join:" " }}</div>
+        {% endif %}
+      </div>
+    {% endfor %}
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-success">Abrir lote</button>
+      <a class="btn btn-outline-secondary" href="{% url 'produccion:lista' %}">Cancelar</a>
+    </div>
+  </form>
+</main>
+{% endblock %}
