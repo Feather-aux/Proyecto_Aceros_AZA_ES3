@@ -1,9 +1,10 @@
-{% extends "base.html" %}
+{% extends "layout/app.html" %}
 
 {% block titulo %}Nuevo lote · Aceros AZA{% endblock %}
 
-{% block contenido %}
-<main class="container py-4" style="max-width: 36rem;">
+{% block ancho %} style="max-width: 36rem;"{% endblock %}
+
+{% block pagina %}
   <h1 class="h3">Nuevo lote</h1>
   <p class="text-muted">Solo aparecen las recetas habilitadas. El lote queda abierto desde ahora, en el turno en curso,
     y conserva su receta aunque más adelante se deshabilite.</p>
@@ -28,5 +29,4 @@
       <a class="btn btn-outline-secondary" href="{% url 'produccion:lista' %}">Cancelar</a>
     </div>
   </form>
-</main>
 {% endblock %}

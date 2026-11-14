@@ -1,9 +1,10 @@
-{% extends "base.html" %}
+{% extends "layout/app.html" %}
 
 {% block titulo %}Lote {{ lote.codigo }} · Aceros AZA{% endblock %}
 
-{% block contenido %}
-<main class="container py-4" style="max-width: 52rem;">
+{% block ancho %} style="max-width: 52rem;"{% endblock %}
+
+{% block pagina %}
   <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
     <h1 class="h3 mb-0">Lote {{ lote.codigo }}
       {% if lote.abierto %}
@@ -14,14 +15,6 @@
     </h1>
     <a class="btn btn-outline-secondary btn-sm" href="{% url 'produccion:lista' %}">Volver a los lotes</a>
   </div>
-
-  {% for mensaje in messages %}
-    {% if mensaje.tags == "error" %}
-      <div class="alert alert-danger" role="alert">{{ mensaje }}</div>
-    {% else %}
-      <output class="alert alert-success d-block">{{ mensaje }}</output>
-    {% endif %}
-  {% endfor %}
 
   <section class="card card-body mb-3" aria-labelledby="titulo-datos">
     <h2 id="titulo-datos" class="h5">Datos del lote</h2>
@@ -74,5 +67,4 @@
       <p class="text-muted">Sin eventos registrados.</p>
     {% endif %}
   </section>
-</main>
 {% endblock %}

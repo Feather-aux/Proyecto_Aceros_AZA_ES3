@@ -1,9 +1,10 @@
-{% extends "base.html" %}
+{% extends "layout/app.html" %}
 
 {% block titulo %}{% if usuario_editado %}Editar usuario{% else %}Nuevo usuario{% endif %} · Aceros AZA{% endblock %}
 
-{% block contenido %}
-<main class="container py-4" style="max-width: 36rem;">
+{% block ancho %} style="max-width: 36rem;"{% endblock %}
+
+{% block pagina %}
   <h1 class="h3">{% if usuario_editado %}Editar usuario{% else %}Nuevo usuario{% endif %}</h1>
 
   {% if usuario_editado %}
@@ -32,5 +33,4 @@
       <a class="btn btn-outline-secondary" href="{% url 'lista_usuarios' %}">Cancelar</a>
     </div>
   </form>
-</main>
 {% endblock %}

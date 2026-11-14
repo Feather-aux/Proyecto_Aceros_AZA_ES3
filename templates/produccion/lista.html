@@ -1,9 +1,8 @@
-{% extends "base.html" %}
+{% extends "layout/app.html" %}
 
 {% block titulo %}Lotes · Aceros AZA{% endblock %}
 
-{% block contenido %}
-<main class="container py-4">
+{% block pagina %}
   <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
     <h1 class="h3 mb-0">Lotes</h1>
     <div class="d-flex gap-2">
@@ -11,14 +10,6 @@
       <a class="btn btn-success btn-sm" href="{% url 'produccion:crear' %}">Nuevo lote</a>
     </div>
   </div>
-
-  {% for mensaje in messages %}
-    {% if mensaje.tags == "error" %}
-      <div class="alert alert-danger" role="alert">{{ mensaje }}</div>
-    {% else %}
-      <output class="alert alert-success d-block">{{ mensaje }}</output>
-    {% endif %}
-  {% endfor %}
 
   <form method="get" class="card card-body mb-3" novalidate>
     <div class="row g-2 align-items-end">
@@ -87,5 +78,4 @@
   {% else %}
     <p class="alert alert-light border">No hay lotes que coincidan con la búsqueda.</p>
   {% endif %}
-</main>
 {% endblock %}

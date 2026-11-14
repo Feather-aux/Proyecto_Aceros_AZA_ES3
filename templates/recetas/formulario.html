@@ -1,9 +1,10 @@
-{% extends "base.html" %}
+{% extends "layout/app.html" %}
 
 {% block titulo %}{% if receta %}Editar receta{% else %}Nueva receta{% endif %} · Aceros AZA{% endblock %}
 
-{% block contenido %}
-<main class="container py-4" style="max-width: 36rem;">
+{% block ancho %} style="max-width: 36rem;"{% endblock %}
+
+{% block pagina %}
   <h1 class="h3">{% if receta %}Editar receta {{ receta.codigo }}{% else %}Nueva receta{% endif %}</h1>
 
   {% if receta %}
@@ -43,5 +44,4 @@
       <a class="btn btn-outline-secondary" href="{% url 'recetas:lista' %}">Cancelar</a>
     </div>
   </form>
-</main>
 {% endblock %}
