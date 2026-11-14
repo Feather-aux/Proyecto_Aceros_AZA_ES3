@@ -7,6 +7,10 @@ from django.db.models import Q
 
 from .models import EstadoReceta, Receta
 
+# Mismo rango que la base de datos y que la inspección: [0, 360) con 2 decimales.
+ANGULO_MAXIMO = Decimal("359.99")
+AYUDA_ANGULO = "Ángulo en grados, entre 0 y 359,99."
+
 
 def _campo_decimal(etiqueta, minimo, maximo=None, ayuda=""):
     return forms.DecimalField(
@@ -23,8 +27,8 @@ class FormularioReceta(forms.Form):
         label="Materialidad", max_length=60,
         widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "Ej.: SAE 1008"}),
     )
-    limite_min = _campo_decimal("Límite mínimo (°)", Decimal(0), Decimal(360), "Ángulo en grados, entre 0 y 360.")
-    limite_max = _campo_decimal("Límite máximo (°)", Decimal(0), Decimal(360), "Ángulo en grados, entre 0 y 360.")
+    limite_min = _campo_decimal("Límite mínimo (°)", Decimal(0), ANGULO_MAXIMO, AYUDA_ANGULO)
+    limite_max = _campo_decimal("Límite máximo (°)", Decimal(0), ANGULO_MAXIMO, AYUDA_ANGULO)
 
     def clean(self):
         """RN-01: el error se muestra junto al campo (CU-10, flujo alternativo 1)."""
