@@ -3,6 +3,8 @@
 from django import forms
 from django.contrib.auth import get_user_model
 
+from aceros_aza.fechas import filtro_por_dias
+
 from .models import AccionAuditoria, EventoAuditoria
 
 
@@ -44,8 +46,5 @@ class FiltroAuditoria(forms.Form):
             eventos = eventos.filter(accion=datos["accion"])
         if datos.get("entidad"):
             eventos = eventos.filter(entidad=datos["entidad"])
-        if datos.get("desde"):
-            eventos = eventos.filter(ocurrido_en__date__gte=datos["desde"])
-        if datos.get("hasta"):
-            eventos = eventos.filter(ocurrido_en__date__lte=datos["hasta"])
-        return eventos
+        # Rango de instantes y no ocurrido_en__date: así PostgreSQL puede usar el índice.
+        return eventos.filter(**filtro_por_dias("ocurrido_en", datos.get("desde"), datos.get("hasta")))

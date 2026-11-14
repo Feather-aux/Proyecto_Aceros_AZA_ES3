@@ -4,6 +4,7 @@ CAMPOS DE INSPECCION: aquí y en presentacion.py aparecen los nombres de campos
 de Inspeccion, Batch, Lote y Receta. Si Tomás usa otros, se ajustan en estos archivos.
 """
 
+from aceros_aza.fechas import filtro_por_dias
 from alertas.models import Alerta
 
 from .origen import EstadoInspeccion, EstadoLote, Inspeccion, Lote, Receta
@@ -45,11 +46,8 @@ def historial(*, desde=None, hasta=None, lote=None, receta=None, estado=None, ra
     desde/hasta son fechas (días en hora de Santiago, ambos inclusive);
     rango es una tupla (inicio, fin) de datetimes, p. ej. el turno actual.
     """
-    consulta = _base()
-    if desde:
-        consulta = consulta.filter(capturada_en__date__gte=desde)
-    if hasta:
-        consulta = consulta.filter(capturada_en__date__lte=hasta)
+    # Rango de instantes y no capturada_en__date: así PostgreSQL usa idx_insp_capturada (RNF-05).
+    consulta = _base().filter(**filtro_por_dias("capturada_en", desde, hasta))
     if lote:
         consulta = consulta.filter(batch__lote=lote)
     if receta:
