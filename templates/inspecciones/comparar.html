@@ -1,0 +1,65 @@
+{% extends "layout/app.html" %}
+{% load static %}
+
+{% block titulo %}Comparar recetas · Aceros AZA{% endblock %}
+
+{% block pagina %}
+<h1 class="h3 mb-1">Comparación de recetas</h1>
+<p class="text-muted">Compara la tasa de aprobación de entre 2 y 8 recetas en un período.</p>
+
+<form method="get" class="card card-body shadow-sm mb-4">
+  {% if formulario.non_field_errors %}
+    <div class="alert alert-danger" role="alert">{{ formulario.non_field_errors|join:" " }}</div>
+  {% endif %}
+  <div class="row g-3">
+    <div class="col-md-6">
+      <label class="form-label" for="{{ formulario.recetas.id_for_label }}">{{ formulario.recetas.label }}</label>
+      {{ formulario.recetas }}
+      <div class="form-text">{{ formulario.recetas.help_text }}</div>
+      {% if formulario.recetas.errors %}<div class="text-danger small" role="alert">{{ formulario.recetas.errors|join:" " }}</div>{% endif %}
+    </div>
+    <div class="col-md-3"><label class="form-label" for="{{ formulario.desde.id_for_label }}">{{ formulario.desde.label }}</label>{{ formulario.desde }}{{ formulario.desde.errors }}</div>
+    <div class="col-md-3"><label class="form-label" for="{{ formulario.hasta.id_for_label }}">{{ formulario.hasta.label }}</label>{{ formulario.hasta }}{{ formulario.hasta.errors }}</div>
+  </div>
+  <div class="d-flex justify-content-end gap-2 mt-3">
+    <a class="btn btn-outline-secondary" href="{% url 'reportes:comparar' %}">Limpiar</a>
+    <button type="submit" class="btn btn-primary">Comparar</button>
+  </div>
+</form>
+
+{% if filas %}
+<div class="row g-3 mb-4">
+  <div class="col-lg-6"><div class="card card-body shadow-sm"><canvas id="grafico-tasa" height="220" role="img" aria-label="Gráfico de barras con la tasa de aprobación de cada receta"></canvas></div></div>
+  <div class="col-lg-6"><div class="card card-body shadow-sm"><canvas id="grafico-conteos" height="220" role="img" aria-label="Gráfico de barras apiladas con aprobadas, rechazadas y sin receta de cada receta"></canvas></div></div>
+</div>
+
+<div class="card shadow-sm mb-4">
+  <div class="card-header bg-white"><strong>Detalle</strong> <span class="text-muted small">(los mismos datos del gráfico, en tabla)</span></div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-light">
+        <tr><th scope="col">Receta</th><th scope="col">Límites vigentes</th><th scope="col" class="text-end">Inspecciones</th><th scope="col" class="text-end">Aprobadas</th><th scope="col" class="text-end">Rechazadas</th><th scope="col" class="text-end">Sin receta</th><th scope="col" class="text-end">Ángulo promedio</th><th scope="col" style="min-width: 12rem;">Tasa de aprobación</th></tr>
+      </thead>
+      <tbody>
+        {% for fila in filas %}
+        <tr>
+          <th scope="row" class="fw-normal">{{ fila.descripcion }}</th>
+          <td>{{ fila.limites }}</td>
+          <td class="text-end">{{ fila.total }}</td>
+          <td class="text-end">{{ fila.aprobadas }}</td>
+          <td class="text-end">{{ fila.rechazadas }}</td>
+          <td class="text-end">{{ fila.sin_receta }}</td>
+          <td class="text-end">{% if fila.angulo_promedio is None %}—{% else %}{{ fila.angulo_promedio|floatformat:2 }}°{% endif %}</td>
+          <td>{% include "inspecciones/_tasa.html" %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{{ grafico|json_script:"datos-comparacion" }}
+<script src="{% static 'js/chart.umd.min.js' %}"></script>
+<script src="{% static 'js/comparar.js' %}"></script>
+{% endif %}
+{% endblock %}

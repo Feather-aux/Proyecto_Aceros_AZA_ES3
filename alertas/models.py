@@ -56,7 +56,7 @@ class AlertaQuerySet(models.QuerySet):
         return super().update(**campos)
 
     def borrar_datos_de_demostracion(self):
-        """Única vía para borrar alertas. Solo la usa `cargar_datos_demo --borrar` con datos DEMO-.
+        """Única vía para borrar alertas. Solo la usa `generar_datos_demo --borrar` con datos DEMO-.
 
         Abre el permiso del trigger (variable de sesión `aza.permitir_borrar_alertas`) solo
         durante este borrado y lo vuelve a cerrar. Debe ir dentro de una transacción.

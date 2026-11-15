@@ -1,0 +1,50 @@
+{% extends "layout/app.html" %}
+
+{% block titulo %}Indicadores · Aceros AZA{% endblock %}
+
+{% block pagina %}
+<h1 class="h3 mb-1">Indicadores de calidad</h1>
+<p class="text-muted">
+  Tasa de aprobación = aprobadas / (aprobadas + rechazadas). Las inspecciones «Sin receta» no se pueden juzgar y se cuentan aparte.
+  Las fechas se interpretan en hora de Santiago; sin fechas se usa todo el historial.
+</p>
+
+<form method="get" class="card card-body shadow-sm mb-4">
+  {% if formulario.non_field_errors %}
+    <div class="alert alert-danger" role="alert">{{ formulario.non_field_errors|join:" " }}</div>
+  {% endif %}
+  <div class="row g-3 align-items-end">
+    <div class="col-md-4"><label class="form-label" for="{{ formulario.desde.id_for_label }}">{{ formulario.desde.label }}</label>{{ formulario.desde }}{{ formulario.desde.errors }}</div>
+    <div class="col-md-4"><label class="form-label" for="{{ formulario.hasta.id_for_label }}">{{ formulario.hasta.label }}</label>{{ formulario.hasta }}{{ formulario.hasta.errors }}</div>
+    <div class="col-md-4 d-flex gap-2">
+      <a class="btn btn-outline-secondary" href="{% url 'reportes:indicadores' %}">Limpiar</a>
+      <button type="submit" class="btn btn-primary">Aplicar</button>
+      <a class="btn btn-outline-primary ms-auto" href="{% url 'reportes:comparar' %}">Comparar recetas</a>
+    </div>
+  </div>
+</form>
+
+{% if hay_datos %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3"><div class="card card-body shadow-sm"><div class="text-muted small">Inspecciones</div><div class="fs-4 fw-semibold">{{ total.total }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card card-body shadow-sm"><div class="text-muted small">Aprobadas</div><div class="fs-4 fw-semibold">{{ total.aprobadas }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card card-body shadow-sm"><div class="text-muted small">Rechazadas</div><div class="fs-4 fw-semibold">{{ total.rechazadas }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card card-body shadow-sm"><div class="text-muted small">Tasa de aprobación</div><div class="fs-4 fw-semibold">{{ total.tasa_texto }}</div></div></div>
+</div>
+
+<div class="card shadow-sm mb-4">
+  <div class="card-header bg-white"><strong>Por receta</strong></div>
+  {% include "inspecciones/_tabla_indicadores.html" with filas=por_receta columna="Receta" %}
+</div>
+
+<div class="card shadow-sm mb-4">
+  <div class="card-header bg-white"><strong>Por turno</strong> <span class="text-muted small">(según la hora de captura)</span></div>
+  {% include "inspecciones/_tabla_indicadores.html" with filas=por_turno columna="Turno" %}
+</div>
+
+<div class="card shadow-sm mb-4">
+  <div class="card-header bg-white"><strong>Por lote</strong> <span class="text-muted small">(últimos {{ limite_lotes }} lotes del período)</span></div>
+  {% include "inspecciones/_tabla_indicadores.html" with filas=por_lote columna="Lote" %}
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,11 @@
+{# Barra de tasa de aprobación. Uso: {% include "inspecciones/_tasa.html" with fila=... %} #}
+{% if fila.tasa is None %}
+  <span class="text-muted">Sin inspecciones evaluadas</span>
+{% else %}
+  <div class="d-flex align-items-center gap-2">
+    <div class="progress flex-grow-1" style="height: .9rem; min-width: 6rem;" role="progressbar" aria-label="Tasa de aprobación" aria-valuenow="{{ fila.tasa|stringformat:'.1f' }}" aria-valuemin="0" aria-valuemax="100">
+      <div class="progress-bar" style="width: {{ fila.tasa|stringformat:'.1f' }}%"></div>
+    </div>
+    <strong class="text-nowrap">{{ fila.tasa_texto }}</strong>
+  </div>
+{% endif %}

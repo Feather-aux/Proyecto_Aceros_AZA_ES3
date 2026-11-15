@@ -28,6 +28,10 @@
     <div class="d-flex gap-2">
       <a class="btn btn-outline-secondary" href="{% url 'monitoreo:historial' %}">Limpiar</a>
       <button type="submit" class="btn btn-primary">Aplicar filtros</button>
+      {% if not operador %}
+        <a class="btn btn-outline-success" href="{% url 'reportes:exportar_csv' %}?{{ qs }}">Exportar CSV</a>
+        <a class="btn btn-outline-danger" href="{% url 'reportes:exportar_pdf' %}?{{ qs }}">Exportar PDF</a>
+      {% endif %}
     </div>
   </div>
 </form>
