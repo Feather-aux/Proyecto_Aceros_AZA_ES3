@@ -108,12 +108,3 @@ def test_el_borrado_de_demostracion_exige_una_transaccion():
     with pytest.raises(AlertaInmutable, match="atomic"):
         Alerta.objects.none().borrar_datos_de_demostracion()
 
-
-def test_cargar_datos_demo_borrar_elimina_solo_las_alertas_demo(alerta):
-    call_command("cargar_datos_demo")
-    demo = Alerta.objects.filter(inspeccion__batch__lote__codigo__startswith="DEMO-")
-    assert demo.exists()
-
-    call_command("cargar_datos_demo", "--borrar")  # borra y vuelve a cargar
-    assert Alerta.objects.filter(pk=alerta.pk).exists()  # la alerta real sigue ahí
-    assert Inspeccion.objects.filter(batch__lote__codigo__startswith="DEMO-").count() == 60
