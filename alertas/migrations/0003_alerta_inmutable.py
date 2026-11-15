@@ -2,7 +2,7 @@
 
 - DELETE: se rechaza siempre. Única excepción: el comando de demostración, que abre el
   permiso con la variable de sesión aza.permitir_borrar_alertas solo mientras borra
-  sus datos DEMO- (ver AlertaQuerySet.borrar_datos_de_demostracion).
+  sus datos DEMOSIM- (ver AlertaQuerySet.borrar_datos_de_demostracion).
 - UPDATE: solo se permite marcarla como visualizada, y una sola vez: la alerta debe
   estar pendiente y el resto de las columnas no puede cambiar.
 

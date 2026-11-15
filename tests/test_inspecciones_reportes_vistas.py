@@ -133,6 +133,24 @@ def test_solo_turno_exporta_unicamente_el_turno_actual(client, datos, supervisor
     assert [f["Identificador"] for f in filas_csv(respuesta)] == ["CAP-HOY"]
 
 
+def test_solo_turno_nombra_el_mismo_turno_que_filtro_aunque_cambie_el_turno(client, datos, supervisor, monkeypatch,
+                                                                             caplog):
+    """Si la exportación cae justo en un cambio de turno, el texto del filtro no puede nombrar otro turno."""
+    from datetime import timedelta
+
+    from inspecciones import views
+
+    ahora = timezone.localtime()
+    turnos = iter([
+        ("Tarde", ahora - timedelta(hours=1), ahora + timedelta(minutes=1)),
+        ("Noche", ahora + timedelta(minutes=1), ahora + timedelta(hours=8)),  # lo que daría una 2.ª llamada
+    ])
+    monkeypatch.setattr(views, "turno_actual", lambda: next(turnos))
+    with caplog.at_level(logging.INFO, logger="inspecciones.exportaciones"):
+        client.get(reverse("reportes:exportar_csv"), {"solo_turno": "on"})
+    mensaje = next(r.getMessage() for r in caplog.records if r.name == "inspecciones.exportaciones")
+    assert "Solo el turno actual (Tarde)" in mensaje
+
 def test_filtros_invalidos_vuelven_al_historial_con_un_aviso(client, datos, supervisor):
     respuesta = client.get(reverse("reportes:exportar_csv"), {"desde": "2026-11-12", "hasta": "2026-11-10"})
     assert respuesta.status_code == 302

@@ -7,14 +7,12 @@ Se prueba en tres capas, de la más cercana al programador a la más profunda:
 """
 
 import pytest
-from django.core.management import call_command
 from django.db import DatabaseError, connection, transaction
 from django.db.models import ProtectedError
 from django.utils import timezone
 
 from alertas.models import Alerta, AlertaInmutable, SeveridadAlerta
 from alertas.servicios import AlertaService
-from inspecciones.models import Inspeccion
 from tests.datos_monitoreo import crear_inspeccion, crear_lote, crear_usuario
 
 pytestmark = pytest.mark.django_db

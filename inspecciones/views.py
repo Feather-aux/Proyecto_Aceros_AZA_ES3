@@ -22,6 +22,7 @@ from monitoreo.turnos import turno_actual
 from usuarios.permisos import SUPERVISION, rol_requerido
 
 from .consultas import (
+    LIMITE_LOTES,
     MOSTRAR_OPCIONES,
     MOSTRAR_TODO,
     IndicadorService,
@@ -85,8 +86,11 @@ def _historial_filtrado(request):
         return None, [], formulario
     datos = formulario.cleaned_data
     rango = None
+    nombre_turno = None
     if datos.get("solo_turno"):
-        _, inicio, fin = turno_actual()
+        # Una sola llamada: el texto del filtro nombra exactamente el turno que se filtró,
+        # aunque la exportación caiga justo en un cambio de turno (06:00, 14:00, 22:00).
+        nombre_turno, inicio, fin = turno_actual()
         rango = (inicio, fin)
     consulta = selectores.historial(
         rango=rango, **{k: datos.get(k) for k in ("desde", "hasta", "lote", "receta", "estado")}
@@ -100,7 +104,7 @@ def _historial_filtrado(request):
         if datos.get(clave):
             textos.append(f"{etiqueta}: {datos[clave]}")
     if rango:
-        textos.append(f"Solo el turno actual ({turno_actual()[0]})")
+        textos.append(f"Solo el turno actual ({nombre_turno})")
     return consulta, textos, formulario
 
 
@@ -165,7 +169,7 @@ def exportar_pdf(request):
 def indicadores(request):
     """Tasa de aprobación por receta, por lote y por turno en un período."""
     formulario = PeriodoForm(request.GET or None)
-    contexto = {"formulario": formulario, "limite_lotes": 20}
+    contexto = {"formulario": formulario, "limite_lotes": LIMITE_LOTES}
     if formulario.is_bound and not formulario.is_valid():
         return render(request, "inspecciones/indicadores.html", contexto)  # sin cifras engañosas
     desde = formulario.cleaned_data.get("desde") if formulario.is_bound else None
