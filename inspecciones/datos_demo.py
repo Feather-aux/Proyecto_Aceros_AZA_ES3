@@ -39,7 +39,7 @@ from simulador.generador import ConfiguracionGenerador, Generador
 from .models import Inspeccion
 from .servicios_ingesta import registrar_inspeccion
 
-PREFIJO = "DEMOSIM-"  # distinto de «DEMO-» de cargar_datos_demo (Miguel): los dos comandos no se pisan
+PREFIJO = "DEMOSIM-"  # todo lo que crea generar_datos_demo lleva este prefijo; --borrar elimina solo eso
 REGISTRO_DEMORA = timedelta(seconds=2)  # la inspección «llega» al sistema 2 s después de capturarse
 
 RECETAS = [
@@ -72,7 +72,7 @@ def borrar():
     """Elimina SOLO los datos DEMOSIM-. La auditoría no se toca: queda constancia de que existieron."""
     with transaction.atomic():
         inspecciones = Inspeccion.objects.filter(batch__lote__codigo__startswith=PREFIJO)
-        # RN-07: las alertas no se borran; esta vía especial (de Miguel) existe solo para datos de demostración.
+        # RN-07: las alertas no se borran; esta vía especial existe solo para datos de demostración.
         Alerta.objects.filter(inspeccion__in=inspecciones).borrar_datos_de_demostracion()
         inspecciones.delete()
         Batch.objects.filter(lote__codigo__startswith=PREFIJO).delete()

@@ -8,6 +8,9 @@
       <li class="nav-item"><a class="nav-link {% if vista == 'monitoreo:historial' or vista == 'monitoreo:detalle' %}active fw-semibold{% endif %}" href="{% url 'monitoreo:historial' %}">Historial</a></li>
       <li class="nav-item"><a class="nav-link {% if vista == 'alertas:lista' %}active fw-semibold{% endif %}" href="{% url 'alertas:lista' %}">Alertas</a></li>
       {% if user.rol.nombre != 'Operador' %}
+      <li class="nav-item"><a class="nav-link {% if vista == 'reportes:trazabilidad' or vista == 'reportes:trazabilidad_lote' %}active fw-semibold{% endif %}" href="{% url 'reportes:trazabilidad' %}">Trazabilidad</a></li>
+      <li class="nav-item"><a class="nav-link {% if vista == 'reportes:indicadores' %}active fw-semibold{% endif %}" href="{% url 'reportes:indicadores' %}">Indicadores</a></li>
+      <li class="nav-item"><a class="nav-link {% if vista == 'reportes:comparar' %}active fw-semibold{% endif %}" href="{% url 'reportes:comparar' %}">Comparar recetas</a></li>
       <li class="nav-item"><a class="nav-link {% if vista == 'alertas:umbral' %}active fw-semibold{% endif %}" href="{% url 'alertas:umbral' %}">Umbral de alerta</a></li>
       {% endif %}
       {% if user.rol.nombre == 'Administrador' %}

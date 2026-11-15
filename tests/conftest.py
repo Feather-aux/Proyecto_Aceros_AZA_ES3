@@ -1,6 +1,30 @@
-"""Fixtures compartidas por varios archivos de prueba."""
+"""Fixtures y hooks compartidos por varios archivos de prueba."""
+
+import threading
 
 import pytest
+
+# Hilos que abre el servidor de live_server para atender cada petición (socketserver.ThreadingMixIn).
+HILO_DE_PETICION = "(process_request_thread)"
+ESPERA_HILOS_S = 30
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_teardown(item):
+    """Antes de desmontar una prueba con live_server, espera a que el servidor termine sus peticiones.
+
+    live_server atiende cada petición en un hilo daemon. Si ese hilo sigue vivo cuando la prueba termina
+    (runner lento o cliente que agotó su espera), choca con la base ya bloqueada por pytest-django
+    («Database access not allowed»), escribe el error en stderr y, si eso coincide con el cierre de Python,
+    el intérprete aborta (Fatal Python error: _enter_buffered_busy, código 134) aunque todo haya pasado.
+    Este hook corre antes que cualquier finalizador de fixtures, con la base todavía habilitada.
+    """
+    if "live_server" not in getattr(item, "fixturenames", ()):
+        return
+    actual = threading.current_thread()
+    for hilo in threading.enumerate():
+        if hilo is not actual and HILO_DE_PETICION in hilo.name:
+            hilo.join(ESPERA_HILOS_S)
 
 
 @pytest.fixture

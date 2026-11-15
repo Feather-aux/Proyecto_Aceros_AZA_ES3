@@ -7,14 +7,12 @@ Se prueba en tres capas, de la más cercana al programador a la más profunda:
 """
 
 import pytest
-from django.core.management import call_command
 from django.db import DatabaseError, connection, transaction
 from django.db.models import ProtectedError
 from django.utils import timezone
 
 from alertas.models import Alerta, AlertaInmutable, SeveridadAlerta
 from alertas.servicios import AlertaService
-from inspecciones.models import Inspeccion
 from tests.datos_monitoreo import crear_inspeccion, crear_lote, crear_usuario
 
 pytestmark = pytest.mark.django_db
@@ -108,12 +106,3 @@ def test_el_borrado_de_demostracion_exige_una_transaccion():
     with pytest.raises(AlertaInmutable, match="atomic"):
         Alerta.objects.none().borrar_datos_de_demostracion()
 
-
-def test_cargar_datos_demo_borrar_elimina_solo_las_alertas_demo(alerta):
-    call_command("cargar_datos_demo")
-    demo = Alerta.objects.filter(inspeccion__batch__lote__codigo__startswith="DEMO-")
-    assert demo.exists()
-
-    call_command("cargar_datos_demo", "--borrar")  # borra y vuelve a cargar
-    assert Alerta.objects.filter(pk=alerta.pk).exists()  # la alerta real sigue ahí
-    assert Inspeccion.objects.filter(batch__lote__codigo__startswith="DEMO-").count() == 60

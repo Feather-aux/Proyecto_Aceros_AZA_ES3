@@ -1,0 +1,19 @@
+"""Rutas de los módulos 11 y 12. Se incluyen en aceros_aza/urls.py como path("reportes/", ...).
+
+El nombre de espacio es «reportes» (y no «inspecciones») para no chocar con las rutas de la API de ingesta.
+"""
+
+from django.urls import path
+
+from . import views
+
+app_name = "reportes"
+
+urlpatterns = [
+    path("trazabilidad/", views.trazabilidad, name="trazabilidad"),
+    path("trazabilidad/<int:pk>/", views.trazabilidad, name="trazabilidad_lote"),
+    path("exportar/csv/", views.exportar_csv, name="exportar_csv"),
+    path("exportar/pdf/", views.exportar_pdf, name="exportar_pdf"),
+    path("indicadores/", views.indicadores, name="indicadores"),
+    path("comparar/", views.comparar, name="comparar"),
+]

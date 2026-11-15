@@ -224,13 +224,3 @@ def test_un_administrador_inactivo_no_sirve(admin):
     with pytest.raises(CommandError):
         call_command("generar_datos_demo", stdout=StringIO())
 
-
-def test_no_choca_con_cargar_datos_demo_de_miguel(admin):
-    """Los dos comandos de demostración conviven: cada --borrar elimina solo lo suyo."""
-    call_command("cargar_datos_demo", stdout=StringIO())
-    call_command("generar_datos_demo", "--horas", "1", stdout=StringIO())
-
-    call_command("cargar_datos_demo", "--borrar", stdout=StringIO())  # borra y recarga lo DEMO- de Miguel
-
-    assert datos_demo.existen()
-    assert Lote.objects.filter(codigo__startswith="DEMO-").exists()
