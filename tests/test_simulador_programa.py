@@ -52,10 +52,18 @@ def ruta_cola(tmp_path):
     return str(tmp_path / "cola.sqlite3")
 
 
+# Espera de las pruebas contra live_server. Con 1 s, un runner lento del CI agotaba la espera aunque la API
+# respondiera bien, y el hilo del servidor seguía trabajando después de terminada la prueba. Contra URL_CAIDA
+# no importa: la conexión se rechaza al instante.
+TIEMPO_ESPERA = "10"
+
+
 def generar(url, token, ruta_cola, cantidad, *extra, dormir=None):
-    return ejecutar("--url", url, "--token", token, "--lote", "L-001", "--limite-min", "170",
+    # --token=VALOR y no «--token VALOR»: secrets.token_urlsafe puede generar un token que empieza con «-»
+    # (1 de cada 64) y argparse lo tomaría por otra opción.
+    return ejecutar("--url", url, f"--token={token}", "--lote", "L-001", "--limite-min", "170",
                     "--limite-max", "190", "--cantidad", str(cantidad), "--pausa", "0",
-                    "--cola", ruta_cola, "--tiempo-espera", "1", *extra, dormir=dormir)
+                    "--cola", ruta_cola, "--tiempo-espera", TIEMPO_ESPERA, *extra, dormir=dormir)
 
 
 # ---------- Opciones de la línea de comandos ----------
@@ -118,6 +126,13 @@ def test_estado_muestra_la_cola_sin_necesitar_token(ruta_cola, monkeypatch):
     assert "2 pendientes" in salida
     assert "B-000001" in salida
 
+
+def test_un_token_que_empieza_con_guion_se_acepta(ruta_cola):
+    """Los tokens de crear_token pueden empezar con «-»; las pruebas los pasan como --token=VALOR."""
+    codigo, salida = generar(URL_CAIDA, "-token-con-guion", ruta_cola, 1)
+
+    assert codigo == SALIDA_OK
+    assert "SIN CONEXIÓN" in salida
 
 # ---------- El ciclo ----------
 
@@ -222,7 +237,7 @@ def test_de_punta_a_punta_corte_y_solo_enviar(live_server, lote_y_token, ruta_co
     generar(URL_CAIDA, token, ruta_cola, 4)
     assert not Inspeccion.objects.exists()
 
-    codigo, salida = ejecutar("--url", live_server.url, "--token", token, "--solo-enviar", "--cola", ruta_cola)
+    codigo, salida = ejecutar("--url", live_server.url, f"--token={token}", "--solo-enviar", "--cola", ruta_cola)
 
     assert codigo == SALIDA_OK
     assert "4 enviada(s)" in salida
