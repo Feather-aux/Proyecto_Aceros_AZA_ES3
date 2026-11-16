@@ -1,0 +1,6 @@
+{# Celdas de un turno de operador. Requiere: turno (AsignacionTurno). #}
+<td>{{ turno.operador.nombre_completo }}</td>
+<td>{{ turno.turno }}</td>
+<td class="small text-nowrap">{{ turno.inicio|date:"d-m-Y H:i" }}</td>
+<td class="small text-nowrap">{% if turno.fin %}{{ turno.fin|date:"d-m-Y H:i" }}{% else %}<span class="badge text-bg-success">En curso</span>{% endif %}</td>
+<td class="small">{{ turno.motivo_cierre|default:"—" }}{% if turno.regularizada %} <span class="badge text-bg-warning">Registrado después</span>{% endif %}</td>

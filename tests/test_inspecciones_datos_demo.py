@@ -124,8 +124,31 @@ def test_cada_lote_tiene_sus_eventos_de_apertura_y_cierre(resumen):
     l1 = lote("L-001")
     eventos = list(l1.eventos.values_list("tipo__nombre", "ocurrido_en"))
 
-    assert eventos == [(TipoEventoLote.APERTURA, l1.fecha_inicio), (TipoEventoLote.CIERRE, l1.fecha_cierre)]
+    assert eventos == [
+        (TipoEventoLote.APERTURA, l1.fecha_inicio), (TipoEventoLote.INICIO_TURNO, l1.fecha_inicio),  # Ana
+        (TipoEventoLote.FIN_TURNO, l1.fecha_cierre), (TipoEventoLote.CIERRE, l1.fecha_cierre),
+    ]
     assert EventoLote.objects.filter(tipo__nombre=TipoEventoLote.APERTURA).count() == 3
+
+
+def test_los_turnos_de_operador_y_la_atribucion(resumen):
+    """SC-01: Ana en L-001 y L-002; Benito toma L-003 media hora después de abrir; Carla lo releva a la mitad."""
+    assert (resumen.operadores, resumen.turnos) == (3, 4)
+    l1, l3 = lote("L-001"), lote("L-003")
+    turno_ana = l1.asignaciones.get()
+    assert (turno_ana.operador.email, turno_ana.inicio, turno_ana.fin) == (
+        "demosim-ana@aceros-aza.local", l1.fecha_inicio, l1.fecha_cierre)
+    benito, carla = l3.asignaciones.order_by("inicio")
+    assert benito.fin == carla.inicio == AHORA - timedelta(hours=4)
+    assert benito.motivo_cierre.nombre == "Relevo" and carla.fin is None
+
+    sin_operador = Inspeccion.objects.filter(operador__isnull=True)
+    assert set(sin_operador.values_list("batch__lote__codigo", flat=True)) == {f"{P}L-003"}
+    assert sin_operador.count() == 6                     # media hora a 5 min: 6 mediciones
+    for insp in Inspeccion.objects.exclude(operador__isnull=True).select_related("asignacion"):
+        assert insp.asignacion.inicio <= insp.capturada_en
+        assert insp.asignacion.fin is None or insp.capturada_en < insp.asignacion.fin
+    assert not Usuario.objects.filter(email__startswith="demosim-").exclude(password__startswith="!").exists()
 
 
 def test_ninguna_inspeccion_queda_fuera_del_periodo_de_su_lote(resumen):

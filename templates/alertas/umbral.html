@@ -13,7 +13,9 @@
       {% if cambio.modificado_por %}<br><span class="small text-muted">Último cambio: {{ cambio.modificado_en|date:"d-m-Y H:i" }} por {{ cambio.modificado_por.nombre_completo }}.</span>
       {% else %}<br><span class="small text-muted">Valor inicial del sistema: aún nadie lo ha cambiado.</span>{% endif %}
     </p>
-    <form method="post" novalidate>
+    <form method="post" novalidate
+          data-confirmar="¿Cambiar el umbral de alerta preventiva? El valor nuevo se aplicará a todas las inspecciones que lleguen desde ahora."
+          data-confirmar-boton="Guardar umbral">
       {% csrf_token %}
       <div class="mb-3">
         <label for="{{ formulario.umbral.id_for_label }}" class="form-label">{{ formulario.umbral.label }}</label>

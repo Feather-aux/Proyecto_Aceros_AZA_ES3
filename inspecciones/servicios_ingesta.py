@@ -8,7 +8,8 @@ Sigue el diagrama de secuencia de la ES2 (Figura 5, CU-13):
     3. Obtener o crear el batch del lote.        -> LoteCerrado          (RN-06, servicio de Gustavo)
     4. Receta habilitada del lote, o ninguna    -> estado Sin receta    (RN-04)
     5. Copiar límites y umbral, calcular estado (RN-02)
-    6. Guardar la inspección y evaluar alertas, todo en UNA transacción.
+    6. Atribuir al operador a cargo del lote en el instante de CAPTURA (SC-01, RF-22, RN-10).
+    7. Guardar la inspección y evaluar alertas, todo en UNA transacción.
 
 La API (paso siguiente) traduce cada excepción a su respuesta HTTP: 400, 409, etc.
 """
@@ -18,6 +19,7 @@ from dataclasses import dataclass, field
 from django.db import IntegrityError, transaction
 
 from alertas.servicios import AlertaService
+from produccion.asignaciones import asignacion_vigente
 from produccion.models import Lote
 from produccion.servicios import LoteCerrado, obtener_o_crear_batch
 
@@ -132,6 +134,10 @@ def registrar_inspeccion(*, codigo_lote, codigo_batch, id_externo, angulo_grados
         limite_max = receta.limite_max if receta else None
         estado = EstadoInspeccion.objects.get(nombre=calcular_estado(angulo_grados, limite_min, limite_max))
 
+        # SC-01: quién estaba a cargo del lote cuando la cámara MIDIÓ (no cuando llegó el dato): una
+        # inspección que la cola del simulador entrega tarde se atribuye igual al turno correcto.
+        asignacion = asignacion_vigente(lote.pk, capturada_en)
+
         try:
             # Savepoint propio: si choca con el UNIQUE, se deshace solo este INSERT.
             with transaction.atomic():
@@ -141,6 +147,7 @@ def registrar_inspeccion(*, codigo_lote, codigo_batch, id_externo, angulo_grados
                     limite_min_aplicado=limite_min, limite_max_aplicado=limite_max,  # copia, RN-02
                     umbral_aplicado=obtener_umbral(),                                # copia, RN-02
                     capturada_en=capturada_en, token_ingesta=token,
+                    asignacion=asignacion, operador_id=asignacion.operador_id if asignacion else None,  # copia
                 )
         except IntegrityError:
             # Dos envíos iguales al mismo tiempo: el otro ganó la carrera. Lo tratamos como duplicado.

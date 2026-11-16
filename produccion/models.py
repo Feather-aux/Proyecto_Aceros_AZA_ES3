@@ -1,15 +1,18 @@
 """Modelos del módulo de producción.
 
 Tablas (DER físico): turno, estado_lote, lote, batch, tipo_evento_lote y evento_lote.
-Cubre: RF-10 · RF-15 · RN-03 · RN-05 · RN-06 · CU-14 y CU-16 (base de datos) · CP-19.
+SC-01 agrega: motivo_cierre_turno y asignacion_turno (operador a cargo de un lote en el tiempo).
+Cubre: RF-10 · RF-15 · RN-03 · RN-05 · RN-06 · CU-14 y CU-16 (base de datos) · CP-19 · SC-01 (RF-21, RN-09).
 
 Un lote agrupa la producción bajo una receta obligatoria. Cada batch es un disparo
 de la cámara dentro de un lote, y cada evento de lote queda en su bitácora (RF-15).
 """
 
 from django.conf import settings
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields import DateTimeRangeField, RangeBoundary, RangeOperators
 from django.db import models
-from django.db.models import F, Q
+from django.db.models import F, Func, Q
 from django.utils import timezone
 
 from recetas.models import Receta
@@ -95,7 +98,8 @@ class Lote(models.Model):
     fecha_inicio = models.DateTimeField("fecha de inicio", default=timezone.now)
     fecha_cierre = models.DateTimeField("fecha de cierre", null=True, blank=True)
     estado = models.ForeignKey(EstadoLote, on_delete=models.PROTECT, related_name="lotes")
-    # Operador a cargo (RF-15). Opcional: quien crea el lote queda en el evento «Apertura».
+    # Operador asignado al abrir el lote (RF-15). Opcional. Desde SC-01, quién estuvo a cargo en cada
+    # momento lo dice AsignacionTurno (relevos incluidos); este campo es el operador inicial.
     usuario = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
         related_name="lotes_a_cargo", verbose_name="operador a cargo",
@@ -162,6 +166,8 @@ class TipoEventoLote(models.Model):
     APERTURA = "Apertura"
     CIERRE = "Cierre"
     OBSERVACION = "Observación"
+    INICIO_TURNO = "Inicio de turno"   # SC-01: un operador toma el lote
+    FIN_TURNO = "Fin de turno"         # SC-01: el operador entrega, es relevado o se cierra el lote
 
     id = models.SmallAutoField(primary_key=True)
     nombre = models.CharField(max_length=30, unique=True)
@@ -201,3 +207,117 @@ class EventoLote(models.Model):
 
     def __str__(self):
         return f"{self.lote.codigo} · {self.tipo.nombre}"
+
+
+# ---------------------------------------------------------------------------
+# Turnos de operador (SC-01): quién estuvo a cargo de cada lote y en qué horario.
+# ---------------------------------------------------------------------------
+
+class MotivoCierreTurno(models.Model):
+    """Catálogo de motivos por los que termina un turno de operador (tabla propia)."""
+
+    ENTREGA = "Entrega"                       # el operador entrega su turno
+    RELEVO = "Relevo"                         # otro operador toma el lote
+    CIERRE_LOTE = "Cierre de lote"            # el lote se cerró
+    CIERRE_SUPERVISOR = "Cierre por supervisor"  # turno olvidado, cerrado por Supervisor o Administrador
+    RETROACTIVO = "Registro retroactivo"      # turno pasado que registró un Supervisor (ya nace cerrado)
+
+    id = models.SmallAutoField(primary_key=True)
+    nombre = models.CharField(max_length=30, unique=True)
+
+    class Meta:
+        db_table = "motivo_cierre_turno"
+        verbose_name = "motivo de cierre de turno"
+        verbose_name_plural = "motivos de cierre de turno"
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.nombre
+
+
+class TsTzRange(Func):
+    """(inicio, fin) como rango de PostgreSQL. fin vacío = rango abierto hacia el futuro. Borde [inicio, fin)."""
+
+    function = "TSTZRANGE"
+    output_field = DateTimeRangeField()
+
+
+class AsignacionTurnoManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().select_related("lote", "operador", "motivo_cierre")
+
+
+class AsignacionTurno(models.Model):
+    """Un operador a cargo de un lote entre `inicio` y `fin` (SC-01: RF-21, RN-09, RN-10).
+
+    - `fin` vacío = el turno sigue en curso.
+    - Un lote nunca tiene dos turnos que se crucen en el tiempo: lo impide la propia base de datos
+      (restricción EXCLUDE), aunque alguien escriba directo en PostgreSQL. El borde es [inicio, fin):
+      en el instante exacto de un relevo, el responsable es quien entra.
+    - Cada inspección guarda el turno vigente al capturarse (copia, igual que RN-02): cerrar o
+      corregir un turno después no cambia a quién se atribuyó lo ya registrado.
+    """
+
+    id = models.BigAutoField(primary_key=True)
+    lote = models.ForeignKey(Lote, on_delete=models.PROTECT, related_name="asignaciones")
+    operador = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="asignaciones_turno",
+    )
+    inicio = models.DateTimeField()
+    fin = models.DateTimeField(null=True, blank=True)
+    # Quién registró el inicio: el propio operador, o un Supervisor/Administrador que lo asignó.
+    abierta_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    cerrada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+",
+    )
+    motivo_cierre = models.ForeignKey(
+        MotivoCierreTurno, on_delete=models.PROTECT, null=True, blank=True, related_name="asignaciones",
+    )
+    regularizada = models.BooleanField("registrada después", default=False)
+
+    objects = AsignacionTurnoManager()
+
+    class Meta:
+        db_table = "asignacion_turno"
+        verbose_name = "turno de operador"
+        verbose_name_plural = "turnos de operador"
+        ordering = ["-inicio", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(fin__isnull=True) | Q(fin__gt=F("inicio")),
+                name="ck_asignacion_fin_posterior",
+                violation_error_message="El término del turno debe ser posterior a su inicio.",
+            ),
+            # Un turno cerrado tiene motivo; uno en curso no.
+            models.CheckConstraint(
+                condition=Q(fin__isnull=True, motivo_cierre__isnull=True)
+                | Q(fin__isnull=False, motivo_cierre__isnull=False),
+                name="ck_asignacion_motivo_si_cerrada",
+                violation_error_message="Un turno cerrado debe indicar el motivo de cierre.",
+            ),
+            # RN-09: dos turnos del mismo lote no se cruzan (requiere la extensión btree_gist).
+            ExclusionConstraint(
+                name="ex_asignacion_lote_sin_solape",
+                expressions=[
+                    (TsTzRange("inicio", "fin", RangeBoundary()), RangeOperators.OVERLAPS),
+                    ("lote", RangeOperators.EQUAL),
+                ],
+                violation_error_message="El lote ya tiene un operador a cargo en ese horario.",
+            ),
+        ]
+        indexes = [
+            # «Mis turnos» y el filtro por operador de la pantalla de turnos.
+            models.Index("operador", F("inicio").desc(), name="idx_asig_operador_inicio"),
+        ]
+
+    def __str__(self):
+        return f"{self.operador} · {self.lote.codigo} · {self.inicio:%d-%m-%Y %H:%M}"
+
+    @property
+    def abierta(self):
+        return self.fin is None
+
+    @property
+    def turno(self):
+        """Turno de planta (Mañana, Tarde, Noche) en que empezó. Se calcula; no se guarda."""
+        return Turno.de_la_hora(self.inicio)

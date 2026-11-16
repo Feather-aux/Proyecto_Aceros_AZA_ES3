@@ -1,15 +1,16 @@
 """Modelos del módulo inspecciones (módulo 6 del Plan ES3, Tomás).
 
 Tablas: estado_inspeccion, estado_token_ingesta, token_ingesta e inspeccion.
-Cubre: RF-06 · RF-07 · RF-08 · RN-02 · RN-04 · RN-05 · RN-06 · CU-13 · D-08 del Plan ES3
+Cubre: RF-06 · RF-07 · RF-08 · RN-02 · RN-04 · RN-05 · RN-06 · CU-13 · SC-01 (RF-22) · D-08 del Plan ES3
 (contrato K-8: modelo de inspección con copia de límites y umbral y clave foránea al token).
 """
 
+from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
 from django.utils import timezone
 
-from produccion.models import Batch
+from produccion.models import AsignacionTurno, Batch
 from recetas.models import Receta
 
 
@@ -115,7 +116,7 @@ class InspeccionManager(models.Manager):
     def get_queryset(self):
         # Estado, receta, batch y lote en la misma consulta (JOIN): listar inspecciones
         # en el historial o el dashboard no hace una consulta extra por fila.
-        return super().get_queryset().select_related("estado", "receta", "batch__lote")
+        return super().get_queryset().select_related("estado", "receta", "batch__lote", "operador")
 
 
 class Inspeccion(models.Model):
@@ -158,6 +159,20 @@ class Inspeccion(models.Model):
         verbose_name="token de ingesta",
     )
 
+    # SC-01: turno de operador vigente en el lote cuando se CAPTURÓ la medición (no cuando llegó).
+    # Es una copia, igual que los límites (RN-02, RN-10): cerrar o corregir el turno después no
+    # cambia a quién se atribuyó. Vacíos = nadie estaba a cargo del lote («Sin operador asignado»).
+    asignacion = models.ForeignKey(
+        AsignacionTurno, on_delete=models.PROTECT, null=True, blank=True, related_name="inspecciones",
+        verbose_name="turno de operador",
+    )
+    # Repite asignacion.operador a propósito: indicadores por operador sin JOIN (idx_insp_operador_fecha).
+    operador = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="inspecciones_a_cargo", verbose_name="operador a cargo",
+        db_index=False,  # idx_insp_operador_fecha ya empieza por operador
+    )
+
     objects = InspeccionManager()
 
     class Meta:
@@ -185,6 +200,13 @@ class Inspeccion(models.Model):
                 name="ck_insp_limites_aplicados",
                 violation_error_message="Los límites aplicados van los dos (mínimo < máximo) o ninguno.",
             ),
+            # SC-01: turno y operador van juntos (los dos o ninguno).
+            models.CheckConstraint(
+                condition=Q(asignacion__isnull=True, operador__isnull=True)
+                | Q(asignacion__isnull=False, operador__isnull=False),
+                name="ck_insp_operador_con_turno",
+                violation_error_message="El operador a cargo y su turno van juntos, o ninguno.",
+            ),
             models.CheckConstraint(
                 condition=Q(umbral_aplicado__gte=0),
                 name="ck_insp_umbral_no_negativo",
@@ -199,6 +221,8 @@ class Inspeccion(models.Model):
             models.Index("estado", F("capturada_en").desc(), name="idx_insp_estado_fecha"),
             # RF-16 / RF-17: agregaciones por receta del dashboard.
             models.Index("receta", F("capturada_en").desc(), name="idx_insp_receta_fecha"),
+            # SC-01: indicadores y filtro por operador.
+            models.Index("operador", F("capturada_en").desc(), name="idx_insp_operador_fecha"),
         ]
 
     def __str__(self):

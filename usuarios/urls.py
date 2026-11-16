@@ -16,5 +16,5 @@ urlpatterns = [
     path("usuarios/nuevo/", views.crear_usuario, name="crear_usuario"),
     path("usuarios/<int:pk>/editar/", views.editar_usuario, name="editar_usuario"),
     path("usuarios/<int:pk>/estado/", views.cambiar_estado_usuario, name="cambiar_estado_usuario"),
-    path("usuarios/<int:pk>/enlace/", views.reenviar_enlace, name="reenviar_enlace"),
+    path("usuarios/<int:pk>/contrasena/", views.asignar_contrasena, name="asignar_contrasena"),
 ]

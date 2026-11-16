@@ -46,7 +46,8 @@ def cerrado():
 def test_los_catalogos_iniciales_coinciden_con_las_constantes():
     assert set(EstadoLote.objects.values_list("nombre", flat=True)) == {EstadoLote.ABIERTO, EstadoLote.CERRADO}
     assert set(TipoEventoLote.objects.values_list("nombre", flat=True)) == {
-        TipoEventoLote.APERTURA, TipoEventoLote.CIERRE, TipoEventoLote.OBSERVACION}
+        TipoEventoLote.APERTURA, TipoEventoLote.CIERRE, TipoEventoLote.OBSERVACION,
+        TipoEventoLote.INICIO_TURNO, TipoEventoLote.FIN_TURNO}
     assert set(Turno.objects.values_list("nombre", flat=True)) == {Turno.MANANA, Turno.TARDE, Turno.NOCHE}
 
 

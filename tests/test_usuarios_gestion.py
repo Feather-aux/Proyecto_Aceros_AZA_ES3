@@ -2,21 +2,23 @@
 
 Grupos:
 - Permisos: solo el Administrador entra y las acciones de cambio exigen POST.
-- Crear: cuenta activa sin contraseña, enlace de bienvenida y auditoría.
+- Crear: cuenta activa con la contraseña inicial que define el Administrador (SC-01) y auditoría.
+- Cambiar contraseña: el Administrador la fija directamente (SC-01).
 - Editar: nombre y rol, con la regla del último Administrador.
 - Activar y desactivar: reglas, efecto sobre la sesión y el login (HU09).
 - Listado: búsqueda, filtros y eficiencia.
 """
 
-import re
+from datetime import timedelta
 
 import pytest
 from django.core import mail
 from django.test import Client
+from django.utils import timezone
 
 from auditoria.models import AccionAuditoria, EventoAuditoria
-from usuarios import gestion
-from usuarios.models import EstadoUsuario, Rol, Usuario
+from usuarios import gestion, recuperacion
+from usuarios.models import EstadoUsuario, Rol, TokenRecuperacion, Usuario
 
 pytestmark = pytest.mark.django_db
 
@@ -52,8 +54,16 @@ def cliente_admin(client, admin):
     return client
 
 
-def token_del_correo():
-    return re.search(r"/accounts/recuperar/([\w-]+)/", mail.outbox[-1].body).group(1)
+def datos_nuevo(**cambios):
+    """POST válido para crear una cuenta; `cambios` reemplaza campos."""
+    datos = {"nombre_completo": "Ana Pérez", "email": "ana@aza.cl", "rol": rol(Rol.OPERADOR).pk,
+             "password1": NUEVA, "password2": NUEVA}
+    datos.update(cambios)
+    return datos
+
+
+def url_contrasena(usuario):
+    return f"/usuarios/{usuario.pk}/contrasena/"
 
 
 # ---------- Permisos (CP-23) ----------
@@ -83,10 +93,15 @@ def test_sin_sesion_se_pide_iniciar_sesion(client):
     assert respuesta.url.startswith("/accounts/login/")
 
 
-def test_cambiar_estado_y_enviar_enlace_solo_aceptan_post(cliente_admin):
+def test_cambiar_estado_solo_acepta_post(cliente_admin):
     otro = crear()
     assert cliente_admin.get(f"/usuarios/{otro.pk}/estado/").status_code == 405
-    assert cliente_admin.get(f"/usuarios/{otro.pk}/enlace/").status_code == 405
+
+
+def test_el_enlace_de_bienvenida_ya_no_existe(cliente_admin):
+    """SC-01: el Administrador define la contraseña; ya no hay «Enviar enlace» en la gestión."""
+    otro = crear()
+    assert cliente_admin.post(f"/usuarios/{otro.pk}/enlace/").status_code == 404
 
 
 def test_un_usuario_inexistente_da_404(cliente_admin):
@@ -95,37 +110,28 @@ def test_un_usuario_inexistente_da_404(cliente_admin):
 
 # ---------- Crear ----------
 
-def test_crear_una_cuenta_activa_sin_contrasena_y_con_enlace(cliente_admin):
-    respuesta = cliente_admin.post(NUEVO, {
-        "nombre_completo": "Ana Pérez", "email": "ANA@aza.cl ", "rol": rol(Rol.SUPERVISOR).pk,
-    })
+def test_crear_una_cuenta_activa_con_la_contrasena_del_administrador(cliente_admin):
+    respuesta = cliente_admin.post(NUEVO, datos_nuevo(email="ANA@aza.cl ", rol=rol(Rol.SUPERVISOR).pk))
     assert respuesta.status_code == 302
     assert respuesta.url == LISTA
 
     nueva = Usuario.objects.get(email="ana@aza.cl")       # correo normalizado
     assert nueva.rol.nombre == Rol.SUPERVISOR
     assert nueva.is_active
-    assert not nueva.has_usable_password()                  # nadie conoce su contraseña
-
-    correo = mail.outbox[-1]
-    assert correo.to == ["ana@aza.cl"]
-    assert "Se creó tu cuenta" in correo.body
-    assert "Supervisor" in correo.body
+    assert nueva.check_password(NUEVA)
+    assert nueva.password != NUEVA                          # se guarda el hash, nunca la clave
+    assert mail.outbox == []                                # ya no se envía enlace de bienvenida
 
 
-def test_la_persona_define_su_contrasena_con_el_enlace_y_entra(client, cliente_admin):
-    cliente_admin.post(NUEVO, {"nombre_completo": "Ana Pérez", "email": "ana@aza.cl", "rol": rol(Rol.OPERADOR).pk})
-    url = f"/accounts/recuperar/{token_del_correo()}/"
-
-    persona = Client()
-    persona.post(url, {"new_password1": NUEVA, "new_password2": NUEVA})
-    respuesta = persona.post("/accounts/login/", {"email": "ana@aza.cl", "password": NUEVA})
+def test_la_persona_entra_con_la_contrasena_inicial(cliente_admin):
+    cliente_admin.post(NUEVO, datos_nuevo())
+    respuesta = Client().post("/accounts/login/", {"email": "ana@aza.cl", "password": NUEVA})
     assert respuesta.status_code == 302
     assert respuesta.url == "/"
 
 
 def test_la_creacion_queda_en_la_auditoria_sin_contrasena(cliente_admin, admin):
-    cliente_admin.post(NUEVO, {"nombre_completo": "Ana Pérez", "email": "ana@aza.cl", "rol": rol(Rol.OPERADOR).pk})
+    cliente_admin.post(NUEVO, datos_nuevo())
     evento = EventoAuditoria.objects.get(accion__nombre=AccionAuditoria.CREACION)
     nueva = Usuario.objects.get(email="ana@aza.cl")
     assert evento.usuario == admin
@@ -133,12 +139,29 @@ def test_la_creacion_queda_en_la_auditoria_sin_contrasena(cliente_admin, admin):
     assert evento.valor_nuevo == {
         "nombre_completo": "Ana Pérez", "email": "ana@aza.cl", "rol": "Operador", "estado": "Activo",
     }
+    assert NUEVA not in str(evento.valor_nuevo) and nueva.password not in str(evento.valor_nuevo)
+
+
+@pytest.mark.parametrize("clave, repeticion, campo, texto", [
+    ("Acero2026Planta", "Acero2026Plantx", "password2", "no coinciden"),
+    ("corta1A", "corta1A", "password1", "demasiado corta"),
+    ("aceroplanta2026", "aceroplanta2026", "password1", "mayúscula"),
+    ("AnaPerez2026", "AnaPerez2026", "password1", "similar"),       # parecida al nombre de la persona
+])
+def test_la_contrasena_inicial_cumple_la_politica(cliente_admin, clave, repeticion, campo, texto):
+    respuesta = cliente_admin.post(NUEVO, datos_nuevo(nombre_completo="Ana Perez", password1=clave,
+                                                      password2=repeticion))
+    assert respuesta.status_code == 200
+    errores = respuesta.context["formulario"].errors
+    assert campo in errores
+    assert texto in " ".join(errores[campo])
+    assert not Usuario.objects.filter(email="ana@aza.cl").exists()
 
 
 @pytest.mark.parametrize("email", ["operador@aza.cl", "OPERADOR@AZA.CL"])
 def test_no_se_repite_un_correo_aunque_cambien_las_mayusculas(cliente_admin, email):
     crear(Rol.OPERADOR)
-    respuesta = cliente_admin.post(NUEVO, {"nombre_completo": "Otra", "email": email, "rol": rol(Rol.OPERADOR).pk})
+    respuesta = cliente_admin.post(NUEVO, datos_nuevo(nombre_completo="Otra", email=email))
     assert respuesta.status_code == 200
     assert "Ya existe una cuenta con este correo" in respuesta.content.decode()
     assert Usuario.objects.filter(email="operador@aza.cl").count() == 1
@@ -147,8 +170,8 @@ def test_no_se_repite_un_correo_aunque_cambien_las_mayusculas(cliente_admin, ema
 def test_campos_obligatorios(cliente_admin):
     respuesta = cliente_admin.post(NUEVO, {"nombre_completo": "", "email": "no-es-correo", "rol": ""})
     assert respuesta.status_code == 200
-    assert set(respuesta.context["formulario"].errors) == {"nombre_completo", "email", "rol"}
-    assert mail.outbox == []
+    assert set(respuesta.context["formulario"].errors) == {"nombre_completo", "email", "rol", "password1", "password2"}
+    assert not Usuario.objects.filter(email="no-es-correo").exists()
 
 
 # ---------- Editar ----------
@@ -251,27 +274,82 @@ def test_pedir_el_mismo_estado_no_hace_nada(admin):
     assert not EventoAuditoria.objects.exists()
 
 
-# ---------- Reenviar el enlace ----------
+# ---------- Cambiar contraseña (SC-01) ----------
 
-def test_reenviar_el_enlace_anula_el_anterior(cliente_admin):
-    cliente_admin.post(NUEVO, {"nombre_completo": "Ana", "email": "ana@aza.cl", "rol": rol(Rol.OPERADOR).pk})
-    primero = token_del_correo()
-    ana = Usuario.objects.get(email="ana@aza.cl")
-
-    cliente_admin.post(f"/usuarios/{ana.pk}/enlace/")
-    segundo = token_del_correo()
-    assert segundo != primero
-    assert Client().get(f"/accounts/recuperar/{primero}/").status_code == 400
-    assert Client().get(f"/accounts/recuperar/{segundo}/").status_code == 200
+@pytest.mark.parametrize("nombre_rol, codigo", [(Rol.OPERADOR, 403), (Rol.SUPERVISOR, 403)])
+def test_solo_el_administrador_cambia_contrasenas(client, nombre_rol, codigo):
+    victima = crear(Rol.OPERADOR, "victima@aza.cl")
+    client.force_login(crear(nombre_rol, f"{nombre_rol.lower()}.2@aza.cl"))
+    assert client.get(url_contrasena(victima)).status_code == codigo
+    assert client.post(url_contrasena(victima), {"password1": NUEVA, "password2": NUEVA}).status_code == codigo
+    victima.refresh_from_db()
+    assert victima.check_password(CLAVE)
 
 
-def test_no_se_envia_enlace_a_una_cuenta_inactiva(cliente_admin):
+@pytest.mark.parametrize("nombre_rol", [Rol.OPERADOR, Rol.SUPERVISOR, Rol.ADMINISTRADOR])
+def test_el_administrador_cambia_la_contrasena_de_cualquier_rol(cliente_admin, admin, nombre_rol):
+    persona = crear(nombre_rol, f"{nombre_rol.lower()}.x@aza.cl")
+    respuesta = cliente_admin.post(url_contrasena(persona), {"password1": NUEVA, "password2": NUEVA}, follow=True)
+    assert "Se actualizó la contraseña" in respuesta.content.decode()
+    persona.refresh_from_db()
+    assert persona.check_password(NUEVA)
+    assert not persona.check_password(CLAVE)
+
+    evento = EventoAuditoria.objects.get()
+    assert (evento.usuario, evento.accion.nombre) == (admin, AccionAuditoria.MODIFICACION)
+    assert (evento.entidad, evento.entidad_id) == ("usuario", persona.pk)
+    assert evento.valor_nuevo == {"contraseña": "asignada por el Administrador"}
+    assert NUEVA not in str(evento.valor_previo) + str(evento.valor_nuevo)
+
+
+def test_cambiar_la_contrasena_cierra_las_sesiones_de_la_persona(cliente_admin):
     ana = crear(Rol.OPERADOR, "ana@aza.cl")
-    ana.estado = inactivo()
+    navegador_de_ana = Client()
+    navegador_de_ana.force_login(ana)
+    assert navegador_de_ana.get("/").status_code == 200
+
+    cliente_admin.post(url_contrasena(ana), {"password1": NUEVA, "password2": NUEVA})
+    assert navegador_de_ana.get("/").status_code == 302              # su sesión anterior ya no sirve
+    assert Client().login(email="ana@aza.cl", password=NUEVA)         # con la clave nueva sí entra
+
+
+def test_cambiar_la_propia_contrasena_mantiene_la_sesion(cliente_admin, admin):
+    respuesta = cliente_admin.post(url_contrasena(admin), {"password1": NUEVA, "password2": NUEVA}, follow=True)
+    assert "Tu contraseña fue actualizada" in respuesta.content.decode()
+    assert cliente_admin.get(LISTA).status_code == 200
+
+
+def test_cambiar_la_contrasena_levanta_el_bloqueo_y_anula_enlaces(cliente_admin, admin):
+    ana = crear(Rol.OPERADOR, "ana@aza.cl")
+    token = recuperacion.crear_token(ana)
+    ana.intentos_fallidos = 5
+    ana.bloqueado_hasta = timezone.now() + timedelta(minutes=15)
     ana.save()
-    respuesta = cliente_admin.post(f"/usuarios/{ana.pk}/enlace/", follow=True)
-    assert "La cuenta está inactiva" in respuesta.content.decode()
-    assert mail.outbox == []
+
+    cliente_admin.post(url_contrasena(ana), {"password1": NUEVA, "password2": NUEVA})
+    ana.refresh_from_db()
+    assert (ana.intentos_fallidos, ana.bloqueado_hasta) == (0, None)
+    assert recuperacion.buscar_token_valido(token) is None             # el enlace pendiente ya no sirve
+    assert TokenRecuperacion.objects.filter(usuario=ana).count() == 1   # se anula, no se borra
+
+
+@pytest.mark.parametrize("clave, repeticion, campo", [
+    ("Acero2026Planta", "Otra2026Planta", "password2"),
+    ("corta", "corta", "password1"),
+    ("operador2026A", "operador2026A", "password1"),   # parecida al correo de la persona
+])
+def test_la_contrasena_nueva_cumple_la_politica(cliente_admin, clave, repeticion, campo):
+    ana = crear(Rol.OPERADOR, "operador@aza.cl")
+    respuesta = cliente_admin.post(url_contrasena(ana), {"password1": clave, "password2": repeticion})
+    assert respuesta.status_code == 200
+    assert campo in respuesta.context["formulario"].errors
+    ana.refresh_from_db()
+    assert ana.check_password(CLAVE)
+    assert not EventoAuditoria.objects.exists()
+
+
+def test_cambiar_contrasena_de_un_usuario_inexistente_da_404(cliente_admin):
+    assert cliente_admin.get("/usuarios/9999/contrasena/").status_code == 404
 
 
 # ---------- Listado ----------
@@ -294,10 +372,20 @@ def test_buscar_por_nombre_o_correo_y_filtrar(cliente_admin):
 
 
 def test_el_listado_marca_las_cuentas_sin_contrasena(cliente_admin):
-    gestion_html = cliente_admin.post(NUEVO, {"nombre_completo": "Ana", "email": "ana@aza.cl",
-                                              "rol": rol(Rol.OPERADOR).pk}, follow=True).content.decode()
-    assert "Cuenta creada" in gestion_html
-    assert "Sin contraseña" in gestion_html
+    """Las cuentas creadas antes de SC-01 pueden no tener contraseña: el listado lo avisa."""
+    Usuario.objects.create_user("antigua@aza.cl", None, nombre_completo="Cuenta antigua")
+    html = cliente_admin.get(LISTA).content.decode()
+    assert "Sin contraseña" in html
+
+
+def test_el_listado_pide_confirmar_antes_de_desactivar_o_activar(cliente_admin):
+    ana = crear(Rol.OPERADOR, "ana@aza.cl")
+    html = cliente_admin.get(LISTA).content.decode()
+    assert "¿Desactivar la cuenta ana@aza.cl?" in html
+    assert f'href="/usuarios/{ana.pk}/contrasena/"' in html
+    ana.estado = inactivo()
+    ana.save()
+    assert "¿Activar la cuenta ana@aza.cl?" in cliente_admin.get(LISTA).content.decode()
 
 
 def test_el_listado_no_hace_una_consulta_por_usuario(cliente_admin, django_assert_max_num_queries):

@@ -58,23 +58,25 @@
               <td class="small text-nowrap">{{ usuario.last_login|date:"d-m-Y H:i"|default:"Nunca" }}</td>
               <td class="text-nowrap">
                 <a class="btn btn-outline-secondary btn-sm" href="{% url 'editar_usuario' usuario.pk %}">Editar</a>
+                <a class="btn btn-outline-secondary btn-sm" href="{% url 'asignar_contrasena' usuario.pk %}">Cambiar contraseña</a>
                 {% if usuario != user %}{# la propia cuenta no se desactiva (el servicio también lo impide) #}
-                  <form method="post" action="{% url 'cambiar_estado_usuario' usuario.pk %}" class="d-inline">
-                    {% csrf_token %}
-                    {% if usuario.is_active %}
+                  {% if usuario.is_active %}
+                    <form method="post" action="{% url 'cambiar_estado_usuario' usuario.pk %}" class="d-inline"
+                          data-confirmar="¿Desactivar la cuenta {{ usuario.email }}? La persona no podrá iniciar sesión y su sesión abierta se cerrará."
+                          data-confirmar-boton="Desactivar" data-confirmar-peligro>
+                      {% csrf_token %}
                       <input type="hidden" name="activo" value="0">
                       <button type="submit" class="btn btn-outline-danger btn-sm">Desactivar</button>
-                    {% else %}
+                    </form>
+                  {% else %}
+                    <form method="post" action="{% url 'cambiar_estado_usuario' usuario.pk %}" class="d-inline"
+                          data-confirmar="¿Activar la cuenta {{ usuario.email }}? La persona podrá volver a iniciar sesión."
+                          data-confirmar-boton="Activar">
+                      {% csrf_token %}
                       <input type="hidden" name="activo" value="1">
                       <button type="submit" class="btn btn-outline-success btn-sm">Activar</button>
-                    {% endif %}
-                  </form>
-                {% endif %}
-                {% if usuario.is_active %}
-                  <form method="post" action="{% url 'reenviar_enlace' usuario.pk %}" class="d-inline">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-outline-secondary btn-sm">Enviar enlace</button>
-                  </form>
+                    </form>
+                  {% endif %}
                 {% endif %}
               </td>
             </tr>

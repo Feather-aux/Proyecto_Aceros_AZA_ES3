@@ -1,0 +1,13 @@
+{# Campos de un formulario de gestión de usuarios, con ayuda y errores. Requiere: formulario. #}
+{% for campo in formulario %}
+  <div class="mb-3">
+    <label for="{{ campo.id_for_label }}" class="form-label">{{ campo.label }}</label>
+    {{ campo }}
+    {% if campo.help_text %}
+      <div id="{{ campo.auto_id }}_helptext" class="form-text">{{ campo.help_text }}</div>
+    {% endif %}
+    {% if campo.errors %}
+      <div id="{{ campo.auto_id }}_error" class="text-danger small">{{ campo.errors|join:" " }}</div>
+    {% endif %}
+  </div>
+{% endfor %}

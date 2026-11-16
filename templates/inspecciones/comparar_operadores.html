@@ -1,0 +1,47 @@
+{% extends "layout/app.html" %}
+{% load static %}
+
+{% block titulo %}Comparar operadores · Aceros AZA{% endblock %}
+
+{% block pagina %}
+<h1 class="h3 mb-1">Comparación de operadores</h1>
+<p class="text-muted">Compara la tasa de aprobación de entre 2 y 8 operadores en un período, junto con la tasa que se
+  esperaría según las recetas que trabajó cada uno. Cada inspección cuenta para el operador a cargo del lote cuando se capturó.</p>
+
+<form method="get" class="card card-body shadow-sm mb-4">
+  {% if formulario.non_field_errors %}
+    <div class="alert alert-danger" role="alert">{{ formulario.non_field_errors|join:" " }}</div>
+  {% endif %}
+  <div class="row g-3">
+    <div class="col-md-6">
+      <label class="form-label" for="{{ formulario.operadores.id_for_label }}">{{ formulario.operadores.label }}</label>
+      {{ formulario.operadores }}
+      <div class="form-text">{{ formulario.operadores.help_text }}</div>
+      {% if formulario.operadores.errors %}<div class="text-danger small" role="alert">{{ formulario.operadores.errors|join:" " }}</div>{% endif %}
+    </div>
+    <div class="col-md-3"><label class="form-label" for="{{ formulario.desde.id_for_label }}">{{ formulario.desde.label }}</label>{{ formulario.desde }}{{ formulario.desde.errors }}</div>
+    <div class="col-md-3"><label class="form-label" for="{{ formulario.hasta.id_for_label }}">{{ formulario.hasta.label }}</label>{{ formulario.hasta }}{{ formulario.hasta.errors }}</div>
+  </div>
+  <div class="d-flex justify-content-end gap-2 mt-3">
+    <a class="btn btn-outline-secondary" href="{% url 'reportes:comparar_operadores' %}">Limpiar</a>
+    <button type="submit" class="btn btn-primary">Comparar</button>
+  </div>
+</form>
+
+{% if filas %}
+<div class="card card-body shadow-sm mb-4">
+  <div style="position: relative; height: 22rem;"><canvas id="grafico-operadores" role="img" aria-label="Gráfico de barras: tasa de aprobación de cada operador junto a la tasa esperada según sus recetas"></canvas>
+  <p class="small text-muted mb-0 mt-2">Las barras claras son la tasa esperada; las líneas verticales, el rango probable. La barra de tasa
+    aparece en gris cuando el operador tiene muestra insuficiente.</p>
+</div>
+
+<div class="card shadow-sm mb-4">
+  <div class="card-header bg-white"><strong>Detalle</strong> <span class="text-muted small">(los mismos datos del gráfico, en tabla)</span></div>
+  {% include "inspecciones/_tabla_operadores.html" %}
+</div>
+
+{{ grafico|json_script:"datos-operadores" }}
+<script src="{% static 'js/chart.umd.min.js' %}"></script>
+<script src="{% static 'js/comparar_operadores.js' %}"></script>
+{% endif %}
+{% endblock %}

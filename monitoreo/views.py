@@ -11,6 +11,9 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
 from alertas.utiles import destino_seguro
+from inspecciones.consultas import IndicadorService
+from inspecciones.models import Inspeccion
+from produccion.asignaciones import lotes_abiertos_con_turno
 from usuarios.permisos import TODOS, es_operador, rol_requerido
 
 from . import selectores
@@ -35,12 +38,25 @@ def _datos_ultimo(lote):
     return resumen(inspeccion)
 
 
+def _panel_turnos(usuario):
+    """SC-01: lotes abiertos con su operador a cargo. Para el propio turno, sus cifras hasta ahora."""
+    filas = lotes_abiertos_con_turno()
+    for fila in filas:
+        asignacion = fila["asignacion"]
+        fila["propia"] = asignacion is not None and asignacion.operador_id == usuario.pk
+        if fila["propia"]:
+            fila["resumen"] = IndicadorService.conteos(Inspeccion.objects.filter(asignacion=asignacion))
+    return filas
+
+
 @rol_requerido(*TODOS)
 def en_curso(request):
     """CU-03: último resultado del lote en producción, con refresco automático."""
     lote = _lote_elegido(request)
     url_datos = reverse("monitoreo:ultimo_json") + (f"?lote={lote.pk}" if lote else "")
     return render(request, "monitoreo/en_curso.html", {
+        "turnos": _panel_turnos(request.user),
+        "operador": es_operador(request.user),
         "ultimo": _datos_ultimo(lote),
         "lotes": selectores.lotes_abiertos(),
         "lote": lote,
@@ -78,6 +94,8 @@ def historial(request):
     filtros = {}
     if valido:
         filtros = {k: formulario.cleaned_data.get(k) for k in ("desde", "hasta", "lote", "receta", "estado")}
+        if not operador:  # el Operador ya ve solo su turno; el filtro por operador es de supervisión
+            filtros["operador"] = formulario.cleaned_data.get("operador")
     rango = _rango_permitido(request.user)
     if rango is None and valido and formulario.cleaned_data.get("solo_turno"):
         _, inicio, fin = turno_actual()
@@ -116,5 +134,6 @@ def detalle(request, pk):
     return render(request, "monitoreo/detalle.html", {
         "i": resumen(inspeccion, alerta),
         "alerta": alerta,
+        "turno": inspeccion.asignacion,  # SC-01: horario del operador a cargo
         "volver": destino_seguro(request, reverse("monitoreo:historial")),
     })

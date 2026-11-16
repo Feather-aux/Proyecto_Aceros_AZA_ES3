@@ -35,6 +35,7 @@
     texto("lote", d.lote);
     texto("batch", d.batch);
     texto("receta", d.receta);
+    texto("operador", d.operador);
     texto("limites", d.limites);
     campo("detalle").setAttribute("href", d.url_detalle);
     if (d.alerta) {

@@ -59,6 +59,7 @@ def detalle(request, pk):
         "lote": lote,
         "cantidad_batches": lote.batches.count(),
         "eventos": lote.eventos.select_related("tipo", "usuario"),
+        "turnos": lote.asignaciones.order_by("inicio", "id"),  # SC-01: quién estuvo a cargo y cuándo
     }
     return render(request, "produccion/detalle.html", contexto)
 

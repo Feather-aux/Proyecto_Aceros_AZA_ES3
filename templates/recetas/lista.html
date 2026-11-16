@@ -59,7 +59,9 @@
               <td class="small text-nowrap">{{ receta.modificada_en|date:"d-m-Y H:i" }}</td>
               <td class="text-nowrap">
                 <a class="btn btn-outline-secondary btn-sm" href="{% url 'recetas:editar' receta.pk %}">Editar</a>
-                <form method="post" action="{% url 'recetas:estado' receta.pk %}" class="d-inline">
+                <form method="post" action="{% url 'recetas:estado' receta.pk %}" class="d-inline"
+                      {% if receta.habilitada %}data-confirmar="¿Deshabilitar la receta {{ receta.codigo }}? No se podrán crear lotes nuevos con ella; los {{ receta.cantidad_lotes }} lote(s) que ya la usan la conservan." data-confirmar-boton="Deshabilitar" data-confirmar-peligro
+                      {% else %}data-confirmar="¿Habilitar la receta {{ receta.codigo }}? Quedará disponible para crear lotes nuevos." data-confirmar-boton="Habilitar"{% endif %}>
                   {% csrf_token %}
                   {% if receta.habilitada %}
                     <input type="hidden" name="habilitada" value="0">

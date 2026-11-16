@@ -1,8 +1,12 @@
 """Gestión de usuarios por el Administrador (CU-11 · RF-05 · HU09).
 
 Reglas:
-- El Administrador crea la cuenta con nombre, correo y rol. NO escribe la contraseña:
-  la persona recibe un enlace para definirla ella misma (el mismo mecanismo de CU-02).
+- El Administrador crea la cuenta con nombre, correo, rol y CONTRASEÑA INICIAL (SC-01).
+  La contraseña cumple la misma política que cualquier otra (ES2 §6.1, AUTH_PASSWORD_VALIDATORS).
+- El Administrador puede cambiar directamente la contraseña de cualquier cuenta (SC-01):
+  la nueva clave anula los enlaces de recuperación pendientes, levanta un bloqueo por intentos
+  fallidos y cierra las sesiones abiertas de esa persona (Django invalida la sesión al cambiar el hash).
+- La bitácora registra QUE la contraseña cambió y quién la cambió, nunca la contraseña ni su hash.
 - Puede editar el nombre y el rol. El correo no se edita: es la identidad con que se
   inicia sesión; si está mal, se desactiva la cuenta y se crea otra.
 - Las cuentas se activan y desactivan, nunca se borran (conservan su historial).
@@ -12,11 +16,11 @@ Reglas:
 """
 
 from django.db import transaction
+from django.utils import timezone
 
 from auditoria.servicios import AccionAuditoria, instantanea, registrar
 
-from .models import EstadoUsuario, Rol, Usuario
-from .recuperacion import enviar_enlace
+from .models import EstadoUsuario, Rol, TokenRecuperacion, Usuario
 
 CAMPOS_AUDITADOS = ["nombre_completo", "email", "rol", "estado"]
 
@@ -35,15 +39,16 @@ def _es_ultimo_administrador_activo(usuario):
     return not otros.exists()
 
 
-def crear_usuario(nombre_completo, email, rol, por, construir_enlace, request=None):
-    """Crea la cuenta (activa y sin contraseña utilizable) y envía el enlace de bienvenida."""
+def crear_usuario(nombre_completo, email, rol, password, por, request=None):
+    """Crea la cuenta activa con la contraseña inicial que definió el Administrador.
+
+    La contraseña ya viene validada por el formulario (política de ES2 §6.1). Se guarda solo
+    su hash (set_password, dentro de create_user) y no aparece en la auditoría.
+    """
     with transaction.atomic():
-        # password=None → set_password(None) deja una contraseña "no utilizable":
-        # nadie puede iniciar sesión con esta cuenta hasta que use el enlace.
-        usuario = Usuario.objects.create_user(email, None, nombre_completo=nombre_completo, rol=rol)
+        usuario = Usuario.objects.create_user(email, password, nombre_completo=nombre_completo, rol=rol)
         registrar(por, AccionAuditoria.CREACION, "usuario", usuario.pk,
                   despues=instantanea(usuario, CAMPOS_AUDITADOS), request=request)
-        enviar_enlace(usuario, construir_enlace, "usuarios/correo_bienvenida.txt", "Tu cuenta en Aceros AZA")
     return usuario
 
 
@@ -84,8 +89,27 @@ def cambiar_estado(usuario, activo, por, request=None):
     return usuario
 
 
-def reenviar_enlace(usuario, construir_enlace):
-    """Envía un enlace nuevo para definir la contraseña (anula los anteriores)."""
-    if not usuario.is_active:
-        raise OperacionNoPermitida("La cuenta está inactiva: actívala antes de enviar un enlace.")
-    enviar_enlace(usuario, construir_enlace, "usuarios/correo_bienvenida.txt", "Tu cuenta en Aceros AZA")
+def asignar_contrasena(usuario, password, por, request=None, ahora=None):
+    """El Administrador fija directamente una contraseña nueva para `usuario` (SC-01).
+
+    - Anula los enlaces de recuperación pendientes: la clave vigente es la que fijó el Administrador.
+    - Levanta el bloqueo por intentos fallidos: quien la recibe debe poder entrar de inmediato.
+    - Queda en la auditoría como Modificación, igual que la recuperación (CU-02): se registra
+      que la contraseña cambió y quién la cambió, nunca el valor.
+    """
+    ahora = ahora or timezone.now()
+    with transaction.atomic():
+        TokenRecuperacion.objects.filter(
+            usuario=usuario, usado_en__isnull=True, expira_en__gt=ahora,
+        ).update(expira_en=ahora)
+        usuario.set_password(password)
+        usuario.intentos_fallidos = 0
+        usuario.bloqueado_hasta = None
+        usuario.save(update_fields=["password", "intentos_fallidos", "bloqueado_hasta"])
+        registrar(
+            por, AccionAuditoria.MODIFICACION, "usuario", usuario.pk,
+            antes={"contraseña": "(anterior)"},
+            despues={"contraseña": "asignada por el Administrador"},
+            request=request,
+        )
+    return usuario

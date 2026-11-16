@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.postgres',  # SC-01: restricción EXCLUDE de los turnos de operador
     'rest_framework',
     'usuarios',
     'auditoria',

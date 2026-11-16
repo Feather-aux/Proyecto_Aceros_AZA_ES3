@@ -5,7 +5,7 @@ Las reglas viven en servicios.py, recuperacion.py y gestion.py.
 """
 
 from django.contrib import messages
-from django.contrib.auth import login, logout
+from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
@@ -16,6 +16,7 @@ from django.views.decorators.http import require_POST
 from . import gestion, recuperacion
 from .forms import (
     FiltroUsuarios,
+    FormularioAsignarContrasena,
     FormularioEditarUsuario,
     FormularioLogin,
     FormularioNuevaContrasena,
@@ -138,11 +139,12 @@ def crear_usuario(request):
         if formulario.is_valid():
             datos = formulario.cleaned_data
             usuario = gestion.crear_usuario(
-                datos["nombre_completo"], datos["email"], datos["rol"],
-                por=request.user, construir_enlace=_constructor_de_enlaces(request), request=request,
+                datos["nombre_completo"], datos["email"], datos["rol"], datos["password1"],
+                por=request.user, request=request,
             )
             messages.success(
-                request, f"Cuenta creada. Se envió a {usuario.email} el enlace para definir la contraseña.",
+                request, f"Cuenta {usuario.email} creada con rol {usuario.rol}. "
+                         "Entrégale la contraseña inicial por un canal seguro.",
             )
             return redirect("lista_usuarios")
     else:
@@ -187,14 +189,23 @@ def cambiar_estado_usuario(request, pk):
 
 
 @rol_requerido(*SOLO_ADMINISTRADOR)
-@require_POST
-def reenviar_enlace(request, pk):
+def asignar_contrasena(request, pk):
+    """SC-01: el Administrador fija directamente la contraseña de una cuenta (también la propia)."""
     usuario = get_object_or_404(Usuario, pk=pk)
-    try:
-        gestion.reenviar_enlace(usuario, _constructor_de_enlaces(request))
-    except gestion.OperacionNoPermitida as error:
-        messages.error(request, str(error))
+    if request.method == "POST":
+        formulario = FormularioAsignarContrasena(usuario, request.POST)
+        if formulario.is_valid():
+            gestion.asignar_contrasena(usuario, formulario.cleaned_data["password1"], por=request.user,
+                                       request=request)
+            if usuario.pk == request.user.pk:
+                # Sin esto, cambiar la propia clave cerraría la sesión del Administrador.
+                update_session_auth_hash(request, usuario)
+                messages.success(request, "Tu contraseña fue actualizada.")
+            else:
+                messages.success(
+                    request, f"Se actualizó la contraseña de {usuario.email}. Sus sesiones abiertas se cerraron.",
+                )
+            return redirect("lista_usuarios")
     else:
-        messages.success(request, f"Se envió a {usuario.email} un enlace nuevo para definir la contraseña.")
-    return redirect("lista_usuarios")
-
+        formulario = FormularioAsignarContrasena(usuario)
+    return render(request, "usuarios/gestion/contrasena.html", {"formulario": formulario, "usuario_editado": usuario})

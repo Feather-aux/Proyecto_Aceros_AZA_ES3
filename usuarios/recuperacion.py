@@ -65,8 +65,8 @@ def solicitar_recuperacion(email, construir_enlace, ahora=None):
 def enviar_enlace(usuario, construir_enlace, plantilla, asunto, ahora=None):
     """Crea un token y envía por correo el enlace para definir la contraseña.
 
-    Lo usan la recuperación (CU-02) y la creación de cuentas por el Administrador
-    (CU-11): en ambos casos la persona define su propia contraseña con el mismo enlace.
+    Lo usa la recuperación (CU-02). Desde SC-01 la creación de cuentas ya no envía enlace:
+    el Administrador define la contraseña inicial.
     """
     token = crear_token(usuario, ahora)
     contexto = {"usuario": usuario, "enlace": construir_enlace(token), "horas": HORAS_VIGENCIA}

@@ -13,7 +13,7 @@ ABIERTO = EstadoLote.ABIERTO
 
 
 def _base():
-    return Inspeccion.objects.select_related("batch__lote", "receta", "estado", "alerta__severidad")
+    return Inspeccion.objects.select_related("batch__lote", "receta", "estado", "alerta__severidad", "operador")
 
 
 def lotes_abiertos():
@@ -40,7 +40,14 @@ def ultima_inspeccion(lote=None):
     return consulta.order_by("-capturada_en", "-id").first()
 
 
-def historial(*, desde=None, hasta=None, lote=None, receta=None, estado=None, rango=None):
+def todos_los_operadores():
+    """Operadores para el filtro del historial (también los inactivos: tienen inspecciones históricas)."""
+    from usuarios.models import Rol, Usuario
+
+    return Usuario.objects.filter(rol__nombre=Rol.OPERADOR).order_by("nombre_completo")
+
+
+def historial(*, desde=None, hasta=None, lote=None, receta=None, estado=None, operador=None, rango=None):
     """Inspecciones filtradas, de la más reciente a la más antigua. CU-05 / RF-14.
 
     desde/hasta son fechas (días en hora de Santiago, ambos inclusive);
@@ -54,6 +61,8 @@ def historial(*, desde=None, hasta=None, lote=None, receta=None, estado=None, ra
         consulta = consulta.filter(receta=receta)
     if estado:  # un EstadoInspeccion
         consulta = consulta.filter(estado=estado)
+    if operador:  # SC-01: inspecciones atribuidas a ese operador (usa idx_insp_operador_fecha)
+        consulta = consulta.filter(operador=operador)
     if rango:
         consulta = consulta.filter(capturada_en__gte=rango[0], capturada_en__lt=rango[1])
     return consulta.order_by("-capturada_en", "-id")
@@ -61,7 +70,7 @@ def historial(*, desde=None, hasta=None, lote=None, receta=None, estado=None, ra
 
 def inspeccion_por_id(pk, rango=None):
     """Una inspección, o None si no existe o está fuera del rango permitido."""
-    consulta = _base().filter(pk=pk)
+    consulta = _base().select_related("asignacion").filter(pk=pk)
     if rango:
         consulta = consulta.filter(capturada_en__gte=rango[0], capturada_en__lt=rango[1])
     return consulta.first()

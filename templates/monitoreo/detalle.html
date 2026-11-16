@@ -22,6 +22,8 @@
     <dl class="row mb-0">
       <dt class="col-sm-3">Captura</dt><dd class="col-sm-9">{{ i.fecha }} {{ i.hora }}</dd>
       <dt class="col-sm-3">Lote / batch</dt><dd class="col-sm-9">{{ i.lote }} / {{ i.batch }}</dd>
+      <dt class="col-sm-3">Operador a cargo</dt>
+      <dd class="col-sm-9">{% if turno %}{{ i.operador }} <span class="small text-muted">(a cargo del lote desde {{ turno.inicio|date:"d-m-Y H:i" }}{% if turno.fin %} hasta {{ turno.fin|date:"d-m-Y H:i" }}{% else %}, turno en curso{% endif %}{% if turno.regularizada %}; turno registrado después{% endif %})</span>{% else %}<span class="badge text-bg-secondary">{{ i.operador }}</span>{% endif %}</dd>
       <dt class="col-sm-3">Receta</dt><dd class="col-sm-9">{{ i.receta }}</dd>
       <dt class="col-sm-3">Límites aplicados</dt><dd class="col-sm-9">{{ i.limites }}</dd>
       <dt class="col-sm-3">Umbral preventivo aplicado</dt><dd class="col-sm-9">{{ i.umbral }}</dd>

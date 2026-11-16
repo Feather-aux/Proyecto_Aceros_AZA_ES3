@@ -11,13 +11,19 @@ class LoteCerrado(Exception):
     """RN-06: un lote cerrado no admite inspecciones nuevas."""
 
 
-def registrar_evento_lote(lote, tipo, detalle="", usuario=None):
-    """Registra un evento en la bitácora del lote. `tipo` es una constante de TipoEventoLote."""
+def registrar_evento_lote(lote, tipo, detalle="", usuario=None, ocurrido_en=None):
+    """Registra un evento en la bitácora del lote. `tipo` es una constante de TipoEventoLote.
+
+    `ocurrido_en` permite fechar el evento en el instante exacto del hecho (p. ej. el relevo de un turno);
+    por defecto es ahora.
+    """
+    campos = {"ocurrido_en": ocurrido_en} if ocurrido_en is not None else {}
     return EventoLote.objects.create(
         lote=lote,
         tipo=TipoEventoLote.objects.get(nombre=tipo),
-        detalle=detalle,
+        detalle=detalle[:255],
         usuario=usuario,
+        **campos,
     )
 
 
