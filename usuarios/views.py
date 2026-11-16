@@ -17,6 +17,7 @@ from . import gestion, recuperacion
 from .forms import (
     FiltroUsuarios,
     FormularioAsignarContrasena,
+    FormularioCambiarMiContrasena,
     FormularioEditarUsuario,
     FormularioLogin,
     FormularioNuevaContrasena,
@@ -190,22 +191,43 @@ def cambiar_estado_usuario(request, pk):
 
 @rol_requerido(*SOLO_ADMINISTRADOR)
 def asignar_contrasena(request, pk):
-    """SC-01: el Administrador fija directamente la contraseña de una cuenta (también la propia)."""
+    """SC-01: el Administrador fija directamente la contraseña de OTRA cuenta.
+
+    Para la propia se usa «Cambiar mi contraseña», que pide la contraseña actual: así, quien
+    encuentre una sesión de Administrador abierta no puede quedarse con la cuenta.
+    """
     usuario = get_object_or_404(Usuario, pk=pk)
+    if usuario.pk == request.user.pk:
+        return redirect("cambiar_mi_contrasena")
     if request.method == "POST":
         formulario = FormularioAsignarContrasena(usuario, request.POST)
         if formulario.is_valid():
             gestion.asignar_contrasena(usuario, formulario.cleaned_data["password1"], por=request.user,
                                        request=request)
-            if usuario.pk == request.user.pk:
-                # Sin esto, cambiar la propia clave cerraría la sesión del Administrador.
-                update_session_auth_hash(request, usuario)
-                messages.success(request, "Tu contraseña fue actualizada.")
-            else:
-                messages.success(
-                    request, f"Se actualizó la contraseña de {usuario.email}. Sus sesiones abiertas se cerraron.",
-                )
+            messages.success(
+                request, f"Se actualizó la contraseña de {usuario.email}. Sus sesiones abiertas se cerraron; "
+                         "deberá cambiarla al iniciar sesión.",
+            )
             return redirect("lista_usuarios")
     else:
         formulario = FormularioAsignarContrasena(usuario)
     return render(request, "usuarios/gestion/contrasena.html", {"formulario": formulario, "usuario_editado": usuario})
+
+
+
+
+@login_required
+def cambiar_mi_contrasena(request):
+    """SC-01: la persona cambia su propia contraseña. Es obligatorio si se la definió el Administrador."""
+    if request.method == "POST":
+        formulario = FormularioCambiarMiContrasena(request.user, request.POST)
+        if formulario.is_valid():
+            usuario = gestion.cambiar_contrasena_propia(
+                request.user, formulario.cleaned_data["new_password1"], request=request,
+            )
+            update_session_auth_hash(request, usuario)  # sin esto, cambiar la clave cerraría esta sesión
+            messages.success(request, "Tu contraseña fue actualizada.")
+            return redirect("inicio")
+    else:
+        formulario = FormularioCambiarMiContrasena(request.user)
+    return render(request, "usuarios/cambiar_contrasena.html", {"formulario": formulario})

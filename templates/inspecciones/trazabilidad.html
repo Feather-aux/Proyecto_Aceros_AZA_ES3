@@ -39,7 +39,14 @@
       <dt class="col-sm-3">Turno</dt><dd class="col-sm-9">{{ lote.turno.nombre }}</dd>
       <dt class="col-sm-3">Inicio</dt><dd class="col-sm-9">{{ lote.fecha_inicio|date:"d-m-Y H:i" }}</dd>
       <dt class="col-sm-3">Cierre</dt><dd class="col-sm-9">{% if lote.fecha_cierre %}{{ lote.fecha_cierre|date:"d-m-Y H:i" }}{% else %}Abierto{% endif %}</dd>
-      <dt class="col-sm-3">Operador a cargo</dt><dd class="col-sm-9">{% if lote.usuario %}{{ lote.usuario.nombre_completo }}{% else %}—{% endif %}</dd>
+      <dt class="col-sm-3">Operadores a cargo</dt>
+      <dd class="col-sm-9">
+        {% for turno in turnos %}
+          {{ turno.operador.nombre_completo }} ({{ turno.inicio|date:"d-m-Y H:i" }} – {% if turno.fin %}{{ turno.fin|date:"d-m-Y H:i" }}{% else %}en curso{% endif %}){% if not forloop.last %} · {% endif %}
+        {% empty %}
+          Sin turnos registrados
+        {% endfor %}
+      </dd>
       <dt class="col-sm-3">Inspecciones</dt>
       <dd class="col-sm-9">{{ resumen.total }} · {{ resumen.aprobadas }} aprobadas · {{ resumen.rechazadas }} rechazadas · {{ resumen.sin_receta }} sin receta · tasa de aprobación {{ resumen.tasa_texto }}</dd>
       <dt class="col-sm-3">Alertas</dt>

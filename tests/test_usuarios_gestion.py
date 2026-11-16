@@ -313,10 +313,13 @@ def test_cambiar_la_contrasena_cierra_las_sesiones_de_la_persona(cliente_admin):
     assert Client().login(email="ana@aza.cl", password=NUEVA)         # con la clave nueva sí entra
 
 
-def test_cambiar_la_propia_contrasena_mantiene_la_sesion(cliente_admin, admin):
-    respuesta = cliente_admin.post(url_contrasena(admin), {"password1": NUEVA, "password2": NUEVA}, follow=True)
-    assert "Tu contraseña fue actualizada" in respuesta.content.decode()
-    assert cliente_admin.get(LISTA).status_code == 200
+def test_la_propia_contrasena_no_se_cambia_desde_la_gestion(cliente_admin, admin):
+    """Para su propia cuenta, el Administrador va a «Cambiar mi contraseña», que pide la actual."""
+    respuesta = cliente_admin.post(url_contrasena(admin), {"password1": NUEVA, "password2": NUEVA})
+    assert respuesta.status_code == 302
+    assert respuesta.url == "/accounts/cambiar-contrasena/"
+    admin.refresh_from_db()
+    assert admin.check_password(CLAVE)  # no cambió
 
 
 def test_cambiar_la_contrasena_levanta_el_bloqueo_y_anula_enlaces(cliente_admin, admin):

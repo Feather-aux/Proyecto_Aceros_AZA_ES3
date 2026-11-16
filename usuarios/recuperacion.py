@@ -112,7 +112,8 @@ def restablecer_contrasena(registro, nueva, ahora=None, request=None):
         # Quien demuestra que controla su correo recupera el acceso: se levanta el bloqueo.
         usuario.intentos_fallidos = 0
         usuario.bloqueado_hasta = None
-        usuario.save(update_fields=["password", "intentos_fallidos", "bloqueado_hasta"])
+        usuario.debe_cambiar_contrasena = False  # la definió la propia persona (SC-01)
+        usuario.save(update_fields=["password", "intentos_fallidos", "bloqueado_hasta", "debe_cambiar_contrasena"])
         registrar(
             usuario, AccionAuditoria.MODIFICACION, "usuario", usuario.pk,
             antes={"contraseña": "(anterior)"},

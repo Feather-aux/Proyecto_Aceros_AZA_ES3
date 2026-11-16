@@ -29,6 +29,7 @@ from .servicios import registrar_evento_lote
 
 __all__ = [
     "OperacionNoPermitida", "asignacion_abierta", "asignacion_vigente", "cerrar_por_cierre_de_lote",
+    "cerrar_turnos_abiertos",
     "entregar_turno", "iniciar_turno", "lotes_abiertos_con_turno", "registrar_turno_retroactivo",
 ]
 
@@ -164,6 +165,19 @@ def cerrar_por_cierre_de_lote(lote, por, momento, request=None):
     actual = asignacion_abierta(lote)
     if actual is not None:
         _cerrar(actual, momento, MotivoCierreTurno.CIERRE_LOTE, por, request)
+
+
+def cerrar_turnos_abiertos(operador, por, request=None):
+    """Cierra los turnos en curso de `operador` (lo llama usuarios.gestion al desactivar su cuenta).
+
+    Quedan con motivo «Cierre por supervisor», con su evento en la bitácora de cada lote y en la
+    auditoría. Desde ese instante, las inspecciones de esos lotes quedan «Sin operador asignado».
+    Devuelve cuántos turnos cerró.
+    """
+    abiertos = list(AsignacionTurno.objects.filter(operador=operador, fin__isnull=True))
+    for asignacion in abiertos:
+        entregar_turno(asignacion, por=por, request=request)
+    return len(abiertos)
 
 
 def registrar_turno_retroactivo(lote, operador, inicio, fin, por, request=None, ahora=None):

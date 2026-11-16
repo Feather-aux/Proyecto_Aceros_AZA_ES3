@@ -67,6 +67,7 @@ def trazabilidad(request, pk=None):
         contexto.update({
             "mostrar": mostrar,
             "resumen": TrazabilidadService.resumen(lote),
+            "turnos": lote.asignaciones.order_by("inicio", "id"),  # SC-01: quién estuvo a cargo y cuándo
             "pagina": pagina,
             "entradas": pagina.object_list,
             "total": pagina.paginator.count,
