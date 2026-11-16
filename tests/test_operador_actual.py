@@ -92,21 +92,19 @@ def test_la_trazabilidad_muestra_todos_los_operadores_a_cargo(client, admin, rec
 
 # ---------- Hallazgo 5: desactivar una cuenta cierra sus turnos ----------
 
-def test_desactivar_a_un_operador_cierra_sus_turnos_abiertos(admin, receta):
+def test_desactivar_a_un_operador_cierra_su_turno_abierto(admin, receta):
     ana = persona(Rol.OPERADOR, "Ana Pérez")
-    l1 = gestion.crear_lote("L-001", receta, ana, por=admin)
-    l2 = gestion.crear_lote("L-002", receta, ana, por=admin)
+    lote = gestion.crear_lote("L-001", receta, ana, por=admin)
 
     gestion_usuarios.cambiar_estado(ana, False, por=admin)
 
-    assert not AsignacionTurno.objects.filter(operador=ana, fin__isnull=True).exists()
-    turno = AsignacionTurno.objects.get(lote=l1)
+    turno = AsignacionTurno.objects.get(lote=lote)
+    assert turno.fin is not None
     assert turno.motivo_cierre.nombre == MotivoCierreTurno.CIERRE_SUPERVISOR
     assert turno.cerrada_por == admin
-    # Desde ese momento, lo que se mida en sus lotes queda «Sin operador asignado».
+    # Desde ese momento, lo que se mida en su lote queda «Sin operador asignado».
     despues = timezone.now() + timedelta(seconds=1)
-    assert asignaciones.asignacion_vigente(l1.pk, despues) is None
-    assert asignaciones.asignacion_vigente(l2.pk, despues) is None
+    assert asignaciones.asignacion_vigente(lote.pk, despues) is None
 
 
 def test_activar_una_cuenta_no_abre_turnos(admin, receta):

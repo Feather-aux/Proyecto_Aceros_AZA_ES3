@@ -31,6 +31,7 @@ __all__ = [
     "OperacionNoPermitida", "asignacion_abierta", "asignacion_vigente", "cerrar_por_cierre_de_lote",
     "cerrar_turnos_abiertos",
     "entregar_turno", "iniciar_turno", "lotes_abiertos_con_turno", "registrar_turno_retroactivo",
+    "turno_que_se_cruza",
 ]
 
 CAMPOS_AUDITADOS = ["lote", "operador", "inicio", "fin", "motivo_cierre", "regularizada"]
@@ -108,6 +109,18 @@ def _cerrar(asignacion, momento, motivo, por, request=None):
     return asignacion
 
 
+def turno_que_se_cruza(operador, inicio, fin=None):
+    """Un turno de `operador` que se cruza con [inicio, fin), o None. fin=None: turno sin término.
+
+    RN-09 (D-15): un operador no está a cargo de dos lotes a la vez. La base de datos lo garantiza
+    (ex_asignacion_operador_sin_solape); esta consulta permite avisarlo con un mensaje claro.
+    """
+    turnos = AsignacionTurno.objects.filter(operador=operador).filter(Q(fin__isnull=True) | Q(fin__gt=inicio))
+    if fin is not None:
+        turnos = turnos.filter(inicio__lt=fin)
+    return turnos.first()
+
+
 def iniciar_turno(lote, operador, por, request=None, ahora=None):
     """Deja a `operador` a cargo del lote desde ahora. Si otro operador lo tenía, lo releva.
 
@@ -127,6 +140,12 @@ def iniciar_turno(lote, operador, por, request=None, ahora=None):
         if actual is not None and actual.operador_id == operador.pk:
             raise OperacionNoPermitida(
                 f"{operador.nombre_completo} ya está a cargo del lote {lote.codigo} desde las {_hora(actual.inicio)}."
+            )
+        otro = turno_que_se_cruza(operador, ahora)
+        if otro is not None:
+            raise OperacionNoPermitida(
+                f"{operador.nombre_completo} ya está a cargo del lote {otro.lote.codigo} desde las "
+                f"{_hora(otro.inicio)}: debe entregar ese turno antes de tomar otro lote."
             )
         if actual is not None:
             _cerrar(actual, ahora, MotivoCierreTurno.RELEVO, por, request)
@@ -202,6 +221,12 @@ def registrar_turno_retroactivo(lote, operador, inicio, fin, por, request=None, 
         raise OperacionNoPermitida(
             f"El lote {lote.codigo} se cerró el {timezone.localtime(lote.fecha_cierre):%d-%m-%Y %H:%M}: "
             "el turno no puede terminar después."
+        )
+    otro = turno_que_se_cruza(operador, inicio, fin)
+    if otro is not None:
+        raise OperacionNoPermitida(
+            f"{operador.nombre_completo} ya estaba a cargo del lote {otro.lote.codigo} en parte de ese horario: "
+            "un operador no está a cargo de dos lotes a la vez."
         )
 
     from inspecciones.atribucion import atribuir_inspecciones_sin_operador  # evita una importación circular
