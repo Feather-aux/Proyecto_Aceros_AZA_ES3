@@ -1,0 +1,262 @@
+/* Interfaz de Aceros AZA, basada en el prototipo de la ES2.
+ *
+ * Se carga DESPUÉS de bootstrap.min.css: define la estructura propia (barra lateral, barra superior,
+ * acceso público) y le da la identidad del prototipo a las clases de Bootstrap que ya usan las
+ * plantillas (.card, .btn, .table, .badge, .alert, .form-control...). Es solo presentación: no hay
+ * reglas de negocio en este archivo.
+ */
+
+/* ---------------------------------------------------------------- 1. Variables */
+:root {
+  --aza-primario: #164a35;      /* verde de la marca: barra lateral, títulos, botón principal */
+  --aza-acento: #276749;        /* enlaces y detalles */
+  --aza-tinta: #233b30;         /* texto */
+  --aza-tenue: #5d7064;         /* texto secundario */
+  --aza-fondo: #f3f7f4;
+  --aza-linea: #dbe5de;
+  --aza-verde: #256a37;         /* Aprobado */
+  --aza-rojo: #ac2630;          /* Rechazado */
+  --aza-ambar: #895408;         /* Alerta cercana */
+  --aza-gris: #586373;          /* Sin receta */
+  --aza-radio: 12px;
+  --aza-ancho-lateral: 244px;
+
+  /* Bootstrap toma estos valores para enlaces, barras de progreso e insignias */
+  --bs-body-font-family: Calibri, "Segoe UI", Arial, sans-serif;
+  --bs-body-color: var(--aza-tinta);
+  --bs-body-bg: var(--aza-fondo);
+  --bs-link-color: var(--aza-acento);
+  --bs-link-color-rgb: 39, 103, 73;
+  --bs-link-hover-color: var(--aza-primario);
+  --bs-link-hover-color-rgb: 22, 74, 53;
+  --bs-primary: #276749;
+  --bs-primary-rgb: 39, 103, 73;
+  --bs-success: #256a37;
+  --bs-success-rgb: 37, 106, 55;
+  --bs-danger-rgb: 172, 38, 48;
+  --bs-border-color: var(--aza-linea);
+  --bs-secondary-color: var(--aza-tenue);
+  --bs-progress-bar-bg: var(--aza-acento);
+  --bs-focus-ring-color: rgba(197, 139, 0, .35);
+}
+
+body.aza {
+  background: var(--aza-fondo);
+  color: var(--aza-tinta);
+  font: 16px/1.5 Calibri, "Segoe UI", Arial, sans-serif;
+}
+.text-muted, .form-text { color: var(--aza-tenue) !important; }
+:focus-visible { outline: 3px solid #c58b00; outline-offset: 3px; }
+.aza-saltar { position: fixed; left: 20px; top: -100px; z-index: 999; background: #fff; padding: 12px; border-radius: 6px; }
+.aza-saltar:focus { top: 12px; }
+.aza-icono { width: 20px; height: 20px; flex-shrink: 0; }
+
+/* ---------------------------------------------------------------- 2. Barra lateral */
+.aza-lateral {
+  position: fixed; inset: 0 auto 0 0; width: var(--aza-ancho-lateral); z-index: 1030;
+  background: var(--aza-primario); color: #d7e9de; padding: 28px 18px 20px;
+  display: flex; flex-direction: column; overflow-y: auto;
+}
+.aza-marca { display: flex; align-items: center; gap: 13px; color: #fff; margin: 0 0 22px; padding: 0 12px; text-decoration: none; }
+.aza-marca:hover { color: #fff; }
+.aza-marca-sigla { font-size: 33px; font-weight: 800; line-height: 1; letter-spacing: -2px; }
+.aza-marca-texto { font-size: 12px; line-height: 1.45; border-left: 1px solid #779883; padding-left: 13px; color: #daeade; text-transform: uppercase; }
+.aza-seccion { font-size: 11px; letter-spacing: 1.6px; color: #bed4c6; margin: 20px 12px 6px; text-transform: uppercase; }
+.aza-enlace {
+  display: flex; align-items: center; gap: 11px; padding: 10px 13px; margin: 2px 0; border-radius: 7px;
+  color: #dcecdf; font-size: 14px; line-height: 1.25; min-height: 42px; text-decoration: none;
+}
+.aza-enlace:hover { background: #205b40; color: #fff; }
+.aza-enlace.activo { background: #2a6349; color: #fff; box-shadow: inset 3px 0 #91c1a2; font-weight: 600; }
+.aza-lateral-pie { margin-top: auto; padding-top: 22px; }
+.aza-nota { border: 1px solid #638973; border-radius: 8px; padding: 12px; font-size: 12px; line-height: 1.5; margin: 0 5px; color: #d9eade; }
+
+/* ---------------------------------------------------------------- 3. Área de trabajo y barra superior */
+.aza-trabajo { margin-left: var(--aza-ancho-lateral); min-height: 100vh; display: flex; flex-direction: column; }
+.aza-superior {
+  position: sticky; top: 0; z-index: 1020; height: 72px; background: #fff; border-bottom: 1px solid var(--aza-linea);
+  display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 0 36px;
+}
+.aza-migas { font-size: 13px; color: var(--aza-tenue); }
+.aza-migas strong { color: var(--aza-tinta); font-weight: 600; }
+.aza-cuenta { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.aza-avatar {
+  width: 39px; height: 39px; border-radius: 50%; background: #e7f1e9; color: var(--aza-primario);
+  display: grid; place-items: center; font-weight: 700; font-size: 13px;
+}
+.aza-cuenta-nombre { line-height: 1.2; }
+.aza-cuenta-nombre small { display: block; color: var(--aza-tenue); font-size: 12px; }
+.btn.aza-boton-menu { display: none; }
+.aza-pagina { flex: 1; width: 100%; max-width: 1680px; margin: 0 auto; padding: 30px 36px 40px; }
+.aza-contenido { min-width: 0; }
+.aza-pie {
+  font-size: 12px; color: var(--aza-tenue); border-top: 1px solid var(--aza-linea);
+  margin-top: 36px; padding-top: 18px; display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+}
+
+/* Títulos de página: mismo aspecto que el prototipo aunque la plantilla use .h3 o .h4 */
+.aza-pagina h1, .aza-pagina h1.h3, .aza-pagina h1.h4 {
+  font-size: 1.85rem; font-weight: 700; letter-spacing: -.5px; line-height: 1.2; color: var(--aza-primario);
+}
+.aza-pagina h2, .aza-pagina .h5, .aza-pagina .h6 { color: var(--aza-primario); font-weight: 700; }
+.aza-pagina > p.text-muted:first-of-type { max-width: 72rem; }
+
+/* ---------------------------------------------------------------- 4. Tarjetas */
+.card {
+  --bs-card-border-color: var(--aza-linea);
+  --bs-card-border-radius: var(--aza-radio);
+  --bs-card-inner-border-radius: calc(var(--aza-radio) - 1px);
+  --bs-card-cap-bg: #fff;
+  --bs-card-spacer-y: 1.25rem;
+  --bs-card-spacer-x: 1.4rem;
+  box-shadow: 0 2px 3px rgba(23, 53, 35, .02) !important;
+}
+.card-body.card, .card.card-body { padding: 1.4rem; }
+.card-header { border-bottom-color: var(--aza-linea); padding-top: .9rem; padding-bottom: .9rem; }
+.card-header strong, .card-header .h6 { color: var(--aza-primario); }
+.card-footer { border-top-color: var(--aza-linea); }
+.card .fs-4.fw-semibold { color: var(--aza-primario); font-size: 2rem !important; font-weight: 700 !important; letter-spacing: -.5px; }
+
+.aza-bienvenida { background: var(--aza-primario); color: #e1eee5; border: 0; border-radius: var(--aza-radio); padding: 27px 30px; }
+.aza-bienvenida h2 { color: #fff; font-size: 1.55rem; margin-bottom: .5rem; }
+.aza-bienvenida p { max-width: 640px; margin: 0; font-size: 15px; }
+.aza-bienvenida .aza-etiqueta { color: #bedbc9; }
+.aza-etiqueta { text-transform: uppercase; letter-spacing: 1.4px; font-size: 11px; font-weight: 700; color: var(--aza-acento); margin-bottom: 8px; }
+.aza-modulo {
+  display: flex; gap: 16px; align-items: flex-start; height: 100%; padding: 1.25rem 1.4rem; color: var(--aza-tinta);
+  background: #fff; border: 1px solid var(--aza-linea); border-radius: var(--aza-radio); text-decoration: none;
+}
+.aza-modulo:hover { border-color: #8fb79d; color: var(--aza-tinta); }
+.aza-modulo-icono { width: 44px; height: 44px; border-radius: 9px; background: #edf5ef; color: var(--aza-acento); display: grid; place-items: center; flex-shrink: 0; }
+.aza-modulo h3 { font-size: 17px; margin: 0 0 4px; color: var(--aza-primario); font-weight: 700; }
+.aza-modulo p { font-size: 13px; color: var(--aza-tenue); margin: 0; }
+
+/* ---------------------------------------------------------------- 5. Botones */
+.btn { --bs-btn-border-radius: 7px; --bs-btn-font-weight: 600; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.btn-sm { --bs-btn-border-radius: 6px; min-height: 32px; }
+.btn-primary, .btn-success {
+  --bs-btn-bg: var(--aza-primario); --bs-btn-border-color: var(--aza-primario);
+  --bs-btn-hover-bg: #1d5c42; --bs-btn-hover-border-color: #1d5c42;
+  --bs-btn-active-bg: #123d2c; --bs-btn-active-border-color: #123d2c;
+  --bs-btn-disabled-bg: var(--aza-primario); --bs-btn-disabled-border-color: var(--aza-primario);
+}
+.btn-outline-secondary, .btn-outline-primary, .btn-outline-success {
+  --bs-btn-bg: #fff; --bs-btn-color: var(--aza-primario); --bs-btn-border-color: var(--aza-linea);
+  --bs-btn-hover-bg: #eef5f0; --bs-btn-hover-color: var(--aza-primario); --bs-btn-hover-border-color: #b9d1c0;
+  --bs-btn-active-bg: #e2eee6; --bs-btn-active-color: var(--aza-primario); --bs-btn-active-border-color: #b9d1c0;
+}
+.btn-outline-danger, .btn-danger {
+  --bs-btn-bg: #fff2f2; --bs-btn-color: var(--aza-rojo); --bs-btn-border-color: #edc4c9;
+  --bs-btn-hover-bg: #fbe2e5; --bs-btn-hover-color: var(--aza-rojo); --bs-btn-hover-border-color: #e3a9b0;
+  --bs-btn-active-bg: #f6d3d7; --bs-btn-active-color: var(--aza-rojo); --bs-btn-active-border-color: #e3a9b0;
+}
+
+/* ---------------------------------------------------------------- 6. Formularios */
+.form-label { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+.form-label.small { font-size: 13px; }
+.form-control, .form-select { background-color: #fff; border-color: #abbeb1; border-radius: 6px; min-height: 44px; color: var(--aza-tinta); }
+.form-control-sm, .form-select-sm { min-height: 34px; }
+.form-control:focus, .form-select:focus { border-color: var(--aza-acento); box-shadow: 0 0 0 .2rem rgba(39, 103, 73, .18); }
+.form-check-input:checked { background-color: var(--aza-primario); border-color: var(--aza-primario); }
+.form-check-input:focus { border-color: var(--aza-acento); box-shadow: 0 0 0 .2rem rgba(39, 103, 73, .18); }
+.form-text ul { padding-left: 1.1rem; margin: .25rem 0 0; }
+
+/* ---------------------------------------------------------------- 7. Tablas */
+.table { --bs-table-color: var(--aza-tinta); --bs-table-border-color: #e5eee8; --bs-table-striped-bg: #f8fbf9; --bs-table-hover-bg: #f3f8f4; font-size: 14px; margin-bottom: 0; }
+.table > :not(caption) > * > * { padding: .8rem .75rem; }
+.table-sm > :not(caption) > * > * { padding: .6rem .65rem; }
+.table > thead, .table > thead.table-success, .table > thead.table-light { --bs-table-bg: #f2f7f3; --bs-table-color: #506958; }
+.table > thead th { font-size: 12px; font-weight: 600; letter-spacing: .1px; border-bottom-color: var(--aza-linea); white-space: nowrap; }
+.table > caption { color: var(--aza-tenue); font-size: 13px; }
+.table-responsive { border-radius: var(--aza-radio); }
+.table.bg-white { border: 1px solid var(--aza-linea); }
+.table-secondary { --bs-table-bg: #eef2f0; --bs-table-color: var(--aza-tenue); }
+
+/* ---------------------------------------------------------------- 8. Insignias de estado (pills del prototipo) */
+.badge { border-radius: 5px; padding: .38em .7em; font-weight: 650; font-size: 12px; letter-spacing: 0; }
+.badge.fs-6 { font-size: 14px !important; }
+.badge.text-bg-success { background-color: #e5f3e9 !important; color: var(--aza-verde) !important; }
+.badge.text-bg-danger { background-color: #fbe6e8 !important; color: var(--aza-rojo) !important; }
+.badge.text-bg-warning { background-color: #fff0d2 !important; color: var(--aza-ambar) !important; }
+.badge.text-bg-secondary { background-color: #eceff3 !important; color: var(--aza-gris) !important; }
+.badge.text-bg-primary { background-color: #e6f1e9 !important; color: var(--aza-acento) !important; }
+.badge.text-bg-success::before, .badge.text-bg-danger::before, .badge.text-bg-secondary::before {
+  content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor;
+  margin-right: 6px; vertical-align: 1px;
+}
+
+/* ---------------------------------------------------------------- 9. Avisos (notice del prototipo) */
+.alert { --bs-alert-border-radius: 6px; border-left-width: 4px; font-size: 15px; }
+.alert-success { --bs-alert-bg: #edf7ef; --bs-alert-color: var(--aza-verde); --bs-alert-border-color: #bfdcc6; border-left-color: var(--aza-verde); }
+.alert-danger { --bs-alert-bg: #fff0f1; --bs-alert-color: #992530; --bs-alert-border-color: #efbfc5; border-left-color: var(--aza-rojo); }
+.alert-warning { --bs-alert-bg: #fff8e8; --bs-alert-color: #78500b; --bs-alert-border-color: #efd9a7; border-left-color: #a3720c; }
+.alert-secondary, .alert-light { --bs-alert-bg: #eff7f1; --bs-alert-color: #28543d; --bs-alert-border-color: #c9e0d0; border-left-color: var(--aza-acento); }
+
+/* ---------------------------------------------------------------- 10. Otros componentes de Bootstrap */
+.progress { --bs-progress-bg: #e8f1ea; --bs-progress-bar-bg: var(--aza-acento); --bs-progress-border-radius: 20px; }
+.pagination { --bs-pagination-color: var(--aza-primario); --bs-pagination-active-bg: var(--aza-primario); --bs-pagination-active-border-color: var(--aza-primario); --bs-pagination-border-color: var(--aza-linea); }
+.list-group { --bs-list-group-border-color: var(--aza-linea); --bs-list-group-border-radius: var(--aza-radio); }
+dl.row dt { color: var(--aza-tenue); font-weight: 600; }
+
+/* ---------------------------------------------------------------- 11. Diálogo de confirmación */
+#dialogo-confirmacion { border-radius: var(--aza-radio) !important; box-shadow: 0 10px 80px rgba(20, 46, 32, .25) !important; color: var(--aza-tinta); }
+#dialogo-confirmacion::backdrop { background: rgba(20, 43, 32, .6); }
+#dialogo-confirmacion h2 { color: var(--aza-primario); font-size: 1.3rem; font-weight: 700; }
+
+/* ---------------------------------------------------------------- 12. Acceso público (login y recuperación) */
+.aza-acceso { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+.aza-acceso-intro {
+  position: relative; overflow: hidden; background: var(--aza-primario); color: #d8eade;
+  padding: 60px 11%; display: flex; flex-direction: column; justify-content: center;
+}
+.aza-acceso-intro::after {
+  content: ""; position: absolute; right: -100px; bottom: -90px; width: 450px; height: 450px; border-radius: 50%;
+  border: 1px solid #648871; box-shadow: 0 0 0 65px rgba(255, 255, 255, .016), 0 0 0 130px rgba(255, 255, 255, .012);
+  pointer-events: none;
+}
+.aza-acceso-intro .aza-marca { padding: 0; margin-bottom: 70px; }
+.aza-acceso-intro .aza-marca-sigla { font-size: 50px; }
+.aza-acceso-intro .aza-etiqueta { color: #b9d7c4; }
+.aza-acceso-intro h2 { font-size: 42px; line-height: 1.17; letter-spacing: -1px; color: #fff; max-width: 470px; margin-bottom: 20px; font-weight: 700; }
+.aza-acceso-intro p { max-width: 440px; font-size: 16px; line-height: 1.65; }
+.aza-acceso-lista { margin-top: 26px; display: grid; gap: 14px; font-size: 14px; }
+.aza-acceso-lista div { display: flex; gap: 12px; align-items: center; }
+.aza-acceso-panel { display: flex; align-items: center; justify-content: center; padding: 50px 35px; background: #f8fbf9; }
+.aza-acceso-tarjeta { width: 100%; max-width: 430px; }
+.aza-acceso-tarjeta h1 { font-size: 28px; font-weight: 700; color: var(--aza-primario); margin-bottom: 8px; letter-spacing: -.4px; }
+.aza-acceso-tarjeta .btn { min-height: 46px; }
+.aza-acceso-pie { font-size: 12px; color: var(--aza-tenue); margin-top: 30px; line-height: 1.7; }
+
+/* ---------------------------------------------------------------- 13. Pantallas angostas */
+@media (max-width: 1200px) {
+  :root { --aza-ancho-lateral: 220px; }
+  .aza-pagina { padding: 26px 24px 36px; }
+  .aza-superior { padding: 0 24px; }
+}
+@media (max-width: 950px) {
+  .aza-cuenta-nombre { display: none; }
+  .aza-acceso-intro { padding: 50px 10%; }
+  .aza-acceso-intro h2 { font-size: 34px; }
+}
+@media (max-width: 720px) {
+  .aza-lateral { transform: translateX(-100%); width: 250px; transition: transform .2s; }
+  .aza-lateral.abierta { transform: translateX(0); box-shadow: 0 0 0 100vmax rgba(16, 45, 29, .35); }
+  .aza-trabajo { margin-left: 0; }
+  .aza-superior { height: 64px; padding: 0 16px; }
+  .btn.aza-boton-menu { display: inline-flex; }
+  .aza-migas { display: none; }
+  .aza-pagina { padding: 22px 16px 32px; }
+  .aza-pagina h1, .aza-pagina h1.h3 { font-size: 1.6rem; }
+  .aza-acceso { display: block; }
+  .aza-acceso-intro { padding: 28px; }
+  .aza-acceso-intro .aza-marca { margin-bottom: 24px; }
+  .aza-acceso-intro h2 { font-size: 28px; max-width: none; }
+  .aza-acceso-intro p, .aza-acceso-lista { display: none; }
+  .aza-acceso-panel { padding: 32px 20px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media print {
+  .aza-lateral, .aza-superior, .aza-pie, .aza-boton-menu { display: none !important; }
+  .aza-trabajo { margin-left: 0; }
+  body.aza { background: #fff; }
+}

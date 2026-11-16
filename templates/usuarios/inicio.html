@@ -3,8 +3,39 @@
 {% block titulo %}Inicio · Aceros AZA{% endblock %}
 
 {% block pagina %}
-  <h1 class="h3">Bienvenido, {{ user.nombre_completo }}</h1>
-  <p>Rol: <strong>{{ user.rol.nombre }}</strong></p>
+  <div class="aza-etiqueta">Sistema de monitoreo y trazabilidad</div>
+  <h1>Bienvenido, {{ user.nombre_completo }}</h1>
+  <p class="text-muted">Rol: <strong>{{ user.rol.nombre }}</strong></p>
 
-  <p class="text-muted">Usa el menú superior para ir a cada módulo.</p>
+  <section class="aza-bienvenida mb-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <div>
+        <div class="aza-etiqueta">{{ user.rol.nombre }}</div>
+        <h2>Todo el proceso en una sola vista</h2>
+        <p>Revisa el último resultado de inspección, sigue la historia de cada lote y consulta los indicadores desde los módulos de tu perfil.</p>
+      </div>
+      <a class="btn btn-light" href="{% url 'monitoreo:en_curso' %}">Ir a monitoreo {% include "layout/_icono.html" with d="M5 12h14 M13 6l6 6-6 6" %}</a>
+    </div>
+  </section>
+
+  <h2 class="h5 mb-3">Módulos disponibles</h2>
+  <div class="row g-3">
+    {% url 'monitoreo:en_curso' as u %}{% include "layout/_modulo.html" with url=u titulo="Monitoreo en curso" texto="Ángulo, estado y operador a cargo del último resultado." d="M3 4h18v13H3z M8 21h8 M12 17v4 M6 12l3-3 3 4 5-6" %}
+    {% url 'monitoreo:historial' as u %}{% include "layout/_modulo.html" with url=u titulo="Historial" texto="Busca, filtra y consulta resultados de inspección." d="M3 11a9 9 0 1 1 2 7 M3 4v7h7 M12 7v5l3 2" %}
+    {% url 'alertas:lista' as u %}{% include "layout/_modulo.html" with url=u titulo="Alertas" texto="Avisos por rechazo y por cercanía al límite." d="M12 3L2 21h20z M12 9v5 M12 17h.01" %}
+    {% if user.rol.nombre != 'Operador' %}
+      {% url 'reportes:trazabilidad' as u %}{% include "layout/_modulo.html" with url=u titulo="Trazabilidad" texto="Reconstruye la historia completa de un lote." d="M6 3v18 M18 3v18 M6 7h12 M6 17h12 M6 12h12" %}
+      {% url 'produccion:turnos' as u %}{% include "layout/_modulo.html" with url=u titulo="Turnos" texto="Quién está a cargo de cada lote y su historial." d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2" %}
+      {% url 'reportes:indicadores' as u %}{% include "layout/_modulo.html" with url=u titulo="Indicadores" texto="Tasas por receta, lote, turno y operador." d="M4 20V10h4v10 M10 20V4h4v16 M16 20v-7h4v7" %}
+      {% url 'reportes:comparar' as u %}{% include "layout/_modulo.html" with url=u titulo="Comparar recetas" texto="Contrasta la tasa de aprobación de varias recetas." d="M4 8h16 M16 4l4 4-4 4 M20 16H4 M8 12l-4 4 4 4" %}
+      {% url 'reportes:comparar_operadores' as u %}{% include "layout/_modulo.html" with url=u titulo="Comparar operadores" texto="Tasa de cada operador frente a lo esperado según sus recetas." d="M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M2 21v-3a5 5 0 0 1 5-4h4a5 5 0 0 1 5 4v3 M17 5a4 4 0 0 1 0 7 M19 15a4 4 0 0 1 3 4v2" %}
+      {% url 'alertas:umbral' as u %}{% include "layout/_modulo.html" with url=u titulo="Umbral de alerta" texto="Distancia al límite que activa la alerta preventiva." d="M4 7h16 M4 17h16 M8 3v8 M16 13v8" %}
+    {% endif %}
+    {% if user.rol.nombre == 'Administrador' %}
+      {% url 'lista_usuarios' as u %}{% include "layout/_modulo.html" with url=u titulo="Usuarios" texto="Cuentas, roles y contraseñas." d="M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M2 21v-3a5 5 0 0 1 5-4h4a5 5 0 0 1 5 4v3 M17 5a4 4 0 0 1 0 7 M19 15a4 4 0 0 1 3 4v2" %}
+      {% url 'recetas:lista' as u %}{% include "layout/_modulo.html" with url=u titulo="Recetas" texto="Parámetros de producción y límites de tolerancia." d="M4 4h16v16H4z M8 4v16 M8 9h12 M12 13h4 M12 16h4" %}
+      {% url 'produccion:lista' as u %}{% include "layout/_modulo.html" with url=u titulo="Lotes" texto="Apertura, seguimiento y cierre de lotes." d="M3 7l9-4 9 4v11l-9 4-9-4z M3 7l9 4 9-4 M12 11v11" %}
+      {% url 'auditoria:lista' as u %}{% include "layout/_modulo.html" with url=u titulo="Auditoría" texto="Quién cambió qué y cuándo." d="M5 3h14v18H5z M8 7h8 M8 11h8 M8 15h5" %}
+    {% endif %}
+  </div>
 {% endblock %}

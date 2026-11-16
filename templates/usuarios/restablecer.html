@@ -1,30 +1,25 @@
-{% extends "base.html" %}
+{% extends "layout/publico.html" %}
 
 {% block titulo %}Nueva contraseña · Aceros AZA{% endblock %}
 
-{% block contenido %}
-<main class="container d-flex align-items-center justify-content-center min-vh-100">
-  <div class="card shadow-sm w-100" style="max-width: 26rem;">
-    <div class="card-body p-4">
-      <h1 class="h4 mb-3">Crea tu nueva contraseña</h1>
+{% block tarjeta %}
+  <h1>Crea tu nueva contraseña</h1>
+  <p class="text-muted">Mínimo 10 caracteres, con mayúscula, minúscula y número.</p>
 
-      <form method="post" novalidate>
-        {% csrf_token %}
-        {% for campo in formulario %}
-          <div class="mb-3">
-            <label for="{{ campo.id_for_label }}" class="form-label">{{ campo.label }}</label>
-            {{ campo }}
-            {% if campo.errors %}
-              <div id="{{ campo.auto_id }}_error" class="text-danger small">{{ campo.errors|join:" " }}</div>
-            {% endif %}
-            {% if campo.help_text %}
-              <div id="{{ campo.auto_id }}_helptext" class="form-text">{{ campo.help_text }}</div>
-            {% endif %}
-          </div>
-        {% endfor %}
-        <button type="submit" class="btn btn-success w-100">Guardar contraseña</button>
-      </form>
-    </div>
-  </div>
-</main>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% for campo in formulario %}
+      <div class="mb-3">
+        <label for="{{ campo.id_for_label }}" class="form-label">{{ campo.label }}</label>
+        {{ campo }}
+        {% if campo.errors %}
+          <div id="{{ campo.auto_id }}_error" class="text-danger small">{{ campo.errors|join:" " }}</div>
+        {% endif %}
+        {% if campo.help_text %}
+          <div id="{{ campo.auto_id }}_helptext" class="form-text">{{ campo.help_text }}</div>
+        {% endif %}
+      </div>
+    {% endfor %}
+    <button type="submit" class="btn btn-success w-100">Guardar contraseña</button>
+  </form>
 {% endblock %}

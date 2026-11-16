@@ -36,9 +36,9 @@
       datasets: [
         {
           label: "Tasa de aprobación (%)", data: d.tasas,
-          backgroundColor: d.suficientes.map(function (s) { return s ? "#0d6efd" : "#adb5bd"; })
+          backgroundColor: d.suficientes.map(function (s) { return s ? "#276749" : "#adb5bd"; })
         },
-        { label: "Esperada según sus recetas (%)", data: d.esperadas, backgroundColor: "#9ec5fe" }
+        { label: "Esperada según sus recetas (%)", data: d.esperadas, backgroundColor: "#a9d3b6" }
       ]
     },
     options: {

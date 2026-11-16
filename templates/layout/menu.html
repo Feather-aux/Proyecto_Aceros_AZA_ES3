@@ -1,32 +1,37 @@
-{# Menú principal. Se incluye desde layout/app.html (o desde cualquier plantilla con sesión). #}
-{% with vista=request.resolver_match.view_name %}
-<nav class="navbar navbar-expand bg-white border-bottom" aria-label="Menú principal">
-  <div class="container flex-wrap gap-2">
-    <a class="navbar-brand fw-semibold" href="{% url 'inicio' %}">Aceros AZA</a>
-    <ul class="navbar-nav me-auto flex-wrap">
-      <li class="nav-item"><a class="nav-link {% if vista == 'monitoreo:en_curso' %}active fw-semibold{% endif %}" href="{% url 'monitoreo:en_curso' %}">Monitoreo en curso</a></li>
-      <li class="nav-item"><a class="nav-link {% if vista == 'monitoreo:historial' or vista == 'monitoreo:detalle' %}active fw-semibold{% endif %}" href="{% url 'monitoreo:historial' %}">Historial</a></li>
-      <li class="nav-item"><a class="nav-link {% if vista == 'alertas:lista' %}active fw-semibold{% endif %}" href="{% url 'alertas:lista' %}">Alertas</a></li>
-      {% if user.rol.nombre != 'Operador' %}
-      <li class="nav-item"><a class="nav-link {% if vista == 'reportes:trazabilidad' or vista == 'reportes:trazabilidad_lote' %}active fw-semibold{% endif %}" href="{% url 'reportes:trazabilidad' %}">Trazabilidad</a></li>
-      <li class="nav-item"><a class="nav-link {% if vista == 'produccion:turnos' or vista == 'produccion:turno_retroactivo' %}active fw-semibold{% endif %}" href="{% url 'produccion:turnos' %}">Turnos</a></li>
-      <li class="nav-item"><a class="nav-link {% if vista == 'reportes:indicadores' %}active fw-semibold{% endif %}" href="{% url 'reportes:indicadores' %}">Indicadores</a></li>
-      <li class="nav-item"><a class="nav-link {% if vista == 'reportes:comparar' %}active fw-semibold{% endif %}" href="{% url 'reportes:comparar' %}">Comparar recetas</a></li>
-      <li class="nav-item"><a class="nav-link {% if vista == 'reportes:comparar_operadores' %}active fw-semibold{% endif %}" href="{% url 'reportes:comparar_operadores' %}">Comparar operadores</a></li>
-      <li class="nav-item"><a class="nav-link {% if vista == 'alertas:umbral' %}active fw-semibold{% endif %}" href="{% url 'alertas:umbral' %}">Umbral de alerta</a></li>
-      {% endif %}
-      {% if user.rol.nombre == 'Administrador' %}
-      <li class="nav-item"><a class="nav-link {% if 'usuario' in vista or vista == 'asignar_contrasena' %}active fw-semibold{% endif %}" href="{% url 'lista_usuarios' %}">Usuarios</a></li>
-      <li class="nav-item"><a class="nav-link {% if vista|slice:':8' == 'recetas:' %}active fw-semibold{% endif %}" href="{% url 'recetas:lista' %}">Recetas</a></li>
-      <li class="nav-item"><a class="nav-link {% if vista|slice:':11' == 'produccion:' and 'turno' not in vista %}active fw-semibold{% endif %}" href="{% url 'produccion:lista' %}">Lotes</a></li>
-      <li class="nav-item"><a class="nav-link {% if vista == 'auditoria:lista' %}active fw-semibold{% endif %}" href="{% url 'auditoria:lista' %}">Auditoría</a></li>
-      {% endif %}
-    </ul>
-    <form method="post" action="{% url 'logout' %}" class="d-flex align-items-center gap-2 mb-0">
-      {% csrf_token %}
-      <span class="small text-muted">{{ user.nombre_completo }} · {{ user.rol.nombre }}</span>
-      <button type="submit" class="btn btn-outline-secondary btn-sm">Cerrar sesión</button>
-    </form>
+{% comment %}
+Barra lateral (diseño del prototipo ES2). Los enlaces y las condiciones por rol son los mismos del menú anterior:
+ocultar un enlace no protege nada; cada vista exige su rol en el servidor (usuarios/permisos.py).
+{% endcomment %}
+{% with vista=request.resolver_match.view_name rol=user.rol.nombre %}
+<aside class="aza-lateral" id="aza-lateral" aria-label="Menú principal">
+  <a class="aza-marca" href="{% url 'inicio' %}"><span class="aza-marca-sigla">AZA</span><span class="aza-marca-texto">Monitoreo<br>y trazabilidad</span></a>
+  <nav aria-label="Módulos">
+    <div class="aza-seccion">Operación</div>
+    <a class="aza-enlace {% if vista == 'inicio' %}activo{% endif %}" {% if vista == 'inicio' %}aria-current="page"{% endif %} href="{% url 'inicio' %}">{% include "layout/_icono.html" with d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" %}<span>Inicio</span></a>
+    <a class="aza-enlace {% if vista == 'monitoreo:en_curso' %}activo{% endif %}" {% if vista == 'monitoreo:en_curso' %}aria-current="page"{% endif %} href="{% url 'monitoreo:en_curso' %}">{% include "layout/_icono.html" with d="M3 4h18v13H3z M8 21h8 M12 17v4 M6 12l3-3 3 4 5-6" %}<span>Monitoreo en curso</span></a>
+    <a class="aza-enlace {% if vista == 'monitoreo:historial' or vista == 'monitoreo:detalle' %}activo{% endif %}" {% if vista == 'monitoreo:historial' %}aria-current="page"{% endif %} href="{% url 'monitoreo:historial' %}">{% include "layout/_icono.html" with d="M3 11a9 9 0 1 1 2 7 M3 4v7h7 M12 7v5l3 2" %}<span>Historial</span></a>
+    <a class="aza-enlace {% if vista|slice:':8' == 'alertas:' and vista != 'alertas:umbral' %}activo{% endif %}" {% if vista == 'alertas:lista' %}aria-current="page"{% endif %} href="{% url 'alertas:lista' %}">{% include "layout/_icono.html" with d="M12 3L2 21h20z M12 9v5 M12 17h.01" %}<span>Alertas</span></a>
+    {% if rol != 'Operador' %}
+    <a class="aza-enlace {% if vista == 'reportes:trazabilidad' or vista == 'reportes:trazabilidad_lote' %}activo{% endif %}" {% if vista == 'reportes:trazabilidad' %}aria-current="page"{% endif %} href="{% url 'reportes:trazabilidad' %}">{% include "layout/_icono.html" with d="M6 3v18 M18 3v18 M6 7h12 M6 17h12 M6 12h12" %}<span>Trazabilidad</span></a>
+    <a class="aza-enlace {% if vista == 'produccion:turnos' or vista == 'produccion:turno_retroactivo' %}activo{% endif %}" {% if vista == 'produccion:turnos' %}aria-current="page"{% endif %} href="{% url 'produccion:turnos' %}">{% include "layout/_icono.html" with d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2" %}<span>Turnos</span></a>
+
+    <div class="aza-seccion">Análisis</div>
+    <a class="aza-enlace {% if vista == 'reportes:indicadores' %}activo{% endif %}" {% if vista == 'reportes:indicadores' %}aria-current="page"{% endif %} href="{% url 'reportes:indicadores' %}">{% include "layout/_icono.html" with d="M4 20V10h4v10 M10 20V4h4v16 M16 20v-7h4v7" %}<span>Indicadores</span></a>
+    <a class="aza-enlace {% if vista == 'reportes:comparar' %}activo{% endif %}" {% if vista == 'reportes:comparar' %}aria-current="page"{% endif %} href="{% url 'reportes:comparar' %}">{% include "layout/_icono.html" with d="M4 8h16 M16 4l4 4-4 4 M20 16H4 M8 12l-4 4 4 4" %}<span>Comparar recetas</span></a>
+    <a class="aza-enlace {% if vista == 'reportes:comparar_operadores' %}activo{% endif %}" {% if vista == 'reportes:comparar_operadores' %}aria-current="page"{% endif %} href="{% url 'reportes:comparar_operadores' %}">{% include "layout/_icono.html" with d="M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M2 21v-3a5 5 0 0 1 5-4h4a5 5 0 0 1 5 4v3 M17 5a4 4 0 0 1 0 7 M19 15a4 4 0 0 1 3 4v2" %}<span>Comparar operadores</span></a>
+    <a class="aza-enlace {% if vista == 'alertas:umbral' %}activo{% endif %}" {% if vista == 'alertas:umbral' %}aria-current="page"{% endif %} href="{% url 'alertas:umbral' %}">{% include "layout/_icono.html" with d="M4 7h16 M4 17h16 M8 3v8 M16 13v8" %}<span>Umbral de alerta</span></a>
+    {% endif %}
+
+    {% if rol == 'Administrador' %}
+    <div class="aza-seccion">Administración</div>
+    <a class="aza-enlace {% if 'usuario' in vista or vista == 'asignar_contrasena' %}activo{% endif %}" {% if vista == 'lista_usuarios' %}aria-current="page"{% endif %} href="{% url 'lista_usuarios' %}">{% include "layout/_icono.html" with d="M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M2 21v-3a5 5 0 0 1 5-4h4a5 5 0 0 1 5 4v3 M17 5a4 4 0 0 1 0 7 M19 15a4 4 0 0 1 3 4v2" %}<span>Usuarios</span></a>
+    <a class="aza-enlace {% if vista|slice:':8' == 'recetas:' %}activo{% endif %}" {% if vista == 'recetas:lista' %}aria-current="page"{% endif %} href="{% url 'recetas:lista' %}">{% include "layout/_icono.html" with d="M4 4h16v16H4z M8 4v16 M8 9h12 M12 13h4 M12 16h4" %}<span>Recetas</span></a>
+    <a class="aza-enlace {% if vista|slice:':11' == 'produccion:' and 'turno' not in vista %}activo{% endif %}" {% if vista == 'produccion:lista' %}aria-current="page"{% endif %} href="{% url 'produccion:lista' %}">{% include "layout/_icono.html" with d="M3 7l9-4 9 4v11l-9 4-9-4z M3 7l9 4 9-4 M12 11v11" %}<span>Lotes</span></a>
+    <a class="aza-enlace {% if vista == 'auditoria:lista' %}activo{% endif %}" {% if vista == 'auditoria:lista' %}aria-current="page"{% endif %} href="{% url 'auditoria:lista' %}">{% include "layout/_icono.html" with d="M5 3h14v18H5z M8 7h8 M8 11h8 M8 15h5" %}<span>Auditoría</span></a>
+    {% endif %}
+  </nav>
+  <div class="aza-lateral-pie">
+    <div class="aza-nota">Sistema de monitoreo y trazabilidad<br><strong>Aceros AZA · ES3</strong><br>Hora de Santiago</div>
   </div>
-</nav>
+</aside>
 {% endwith %}
