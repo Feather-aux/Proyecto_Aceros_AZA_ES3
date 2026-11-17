@@ -81,7 +81,9 @@ class Generador:
     _numero: int = field(init=False)
 
     def __post_init__(self):
-        self._azar = random.Random(self.semilla)  # propio: no altera el random global
+        # bandit B311: random no sirve para seguridad. Aquí solo sortea ángulos de prueba.
+        # Es un Random propio: no altera el random global.
+        self._azar = random.Random(self.semilla)  # nosec B311
         self._numero = self.config.primer_batch
 
     # ---------- elección del ángulo ----------
