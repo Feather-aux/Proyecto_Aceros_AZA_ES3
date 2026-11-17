@@ -23,3 +23,8 @@ ignore = [
     "RUF001", "RUF002", "RUF003",  # el guion «–» en textos en español es intencional (170–190°)
     "DJ012",    # orden interno del modelo: propiedades junto a los campos, como en los documentos
 ]
+
+[tool.bandit]
+# bandit busca código riesgoso (contraseñas escritas en el código, SQL armado a mano, etc.).
+# Se excluyen las pruebas (usan assert a propósito) y el entorno virtual.
+exclude_dirs = ["tests", ".venv", "venv"]
