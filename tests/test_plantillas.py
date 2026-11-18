@@ -3,6 +3,7 @@
 Así todas tienen los mismos márgenes, el menú y los mensajes en el mismo lugar,
 sin repetir ese HTML en cada plantilla.
 """
+
 import re
 
 import pytest
