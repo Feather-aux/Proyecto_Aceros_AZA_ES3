@@ -304,6 +304,15 @@ class AsignacionTurno(models.Model):
                 ],
                 violation_error_message="El lote ya tiene un operador a cargo en ese horario.",
             ),
+            # RN-09 (D-15): un operador no está a cargo de dos lotes a la vez.
+            ExclusionConstraint(
+                name="ex_asignacion_operador_sin_solape",
+                expressions=[
+                    (TsTzRange("inicio", "fin", RangeBoundary()), RangeOperators.OVERLAPS),
+                    ("operador", RangeOperators.EQUAL),
+                ],
+                violation_error_message="El operador ya está a cargo de otro lote en ese horario.",
+            ),
         ]
         indexes = [
             # «Mis turnos» y el filtro por operador de la pantalla de turnos.

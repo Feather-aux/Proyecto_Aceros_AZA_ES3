@@ -46,7 +46,10 @@ def crear_usuario(nombre_completo, email, rol, password, por, request=None):
     su hash (set_password, dentro de create_user) y no aparece en la auditoría.
     """
     with transaction.atomic():
-        usuario = Usuario.objects.create_user(email, password, nombre_completo=nombre_completo, rol=rol)
+        usuario = Usuario.objects.create_user(
+            email, password, nombre_completo=nombre_completo, rol=rol,
+            debe_cambiar_contrasena=True,  # la clave la conoce el Administrador: se cambia al entrar
+        )
         registrar(por, AccionAuditoria.CREACION, "usuario", usuario.pk,
                   despues=instantanea(usuario, CAMPOS_AUDITADOS), request=request)
     return usuario
@@ -86,6 +89,12 @@ def cambiar_estado(usuario, activo, por, request=None):
         accion = AccionAuditoria.ACTIVACION if activo else AccionAuditoria.DESACTIVACION
         registrar(por, accion, "usuario", usuario.pk,
                   antes=antes, despues=instantanea(usuario, ["estado"]), request=request)
+        if not activo:
+            # SC-01: una cuenta inactiva no sigue a cargo de un lote. Se importa aquí para que
+            # usuarios (módulo base) no dependa de producción al cargarse.
+            from produccion.asignaciones import cerrar_turnos_abiertos
+
+            cerrar_turnos_abiertos(usuario, por=por, request=request)
     return usuario
 
 
@@ -105,11 +114,32 @@ def asignar_contrasena(usuario, password, por, request=None, ahora=None):
         usuario.set_password(password)
         usuario.intentos_fallidos = 0
         usuario.bloqueado_hasta = None
-        usuario.save(update_fields=["password", "intentos_fallidos", "bloqueado_hasta"])
+        usuario.debe_cambiar_contrasena = True  # la clave la conoce el Administrador: se cambia al entrar
+        usuario.save(update_fields=["password", "intentos_fallidos", "bloqueado_hasta", "debe_cambiar_contrasena"])
         registrar(
             por, AccionAuditoria.MODIFICACION, "usuario", usuario.pk,
             antes={"contraseña": "(anterior)"},
             despues={"contraseña": "asignada por el Administrador"},
+            request=request,
+        )
+    return usuario
+
+
+
+
+def cambiar_contrasena_propia(usuario, nueva, request=None):
+    """La persona cambia su propia contraseña (SC-01). Deja de estar obligada a cambiarla.
+
+    La nueva ya viene validada por el formulario (contraseña actual correcta y política de ES2 §6.1).
+    """
+    with transaction.atomic():
+        usuario.set_password(nueva)
+        usuario.debe_cambiar_contrasena = False
+        usuario.save(update_fields=["password", "debe_cambiar_contrasena"])
+        registrar(
+            usuario, AccionAuditoria.MODIFICACION, "usuario", usuario.pk,
+            antes={"contraseña": "(anterior)"},
+            despues={"contraseña": "cambiada por la propia persona"},
             request=request,
         )
     return usuario

@@ -1,0 +1,27 @@
+{% extends "layout/app.html" %}
+
+{% block titulo %}Cambiar mi contraseña · Aceros AZA{% endblock %}
+
+{% block ancho %} style="max-width: 36rem;"{% endblock %}
+
+{% block pagina %}
+  <h1 class="h3">Cambiar mi contraseña</h1>
+  {% if user.debe_cambiar_contrasena %}
+    <div class="alert alert-warning">
+      Tu contraseña la definió el Administrador. Antes de seguir, crea una contraseña propia que solo tú conozcas.
+    </div>
+  {% endif %}
+
+  {% if formulario.non_field_errors %}
+    <div class="alert alert-danger" role="alert">{{ formulario.non_field_errors|join:" " }}</div>
+  {% endif %}
+
+  <form method="post" novalidate class="card card-body">
+    {% csrf_token %}
+    {% include "usuarios/gestion/_campos.html" %}
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-success">Guardar contraseña</button>
+      {% if not user.debe_cambiar_contrasena %}<a class="btn btn-outline-secondary" href="{% url 'inicio' %}">Cancelar</a>{% endif %}
+    </div>
+  </form>
+{% endblock %}

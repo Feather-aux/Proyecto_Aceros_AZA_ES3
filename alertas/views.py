@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from monitoreo.presentacion import resumen
 from monitoreo.selectores import alertas_con_contexto
-from monitoreo.turnos import turno_actual
+from monitoreo.turnos import solo_lo_propio
 from usuarios.permisos import SUPERVISION, TODOS, es_operador, rol_requerido
 
 from .forms import FormularioUmbral
@@ -24,11 +24,8 @@ from .utiles import destino_seguro
 POR_PAGINA = 25
 
 
-def _rango(usuario):
-    if es_operador(usuario):
-        _, inicio, fin = turno_actual()
-        return (inicio, fin)
-    return None
+# D-16: el Operador ve solo las alertas de sus inspecciones del turno en curso.
+DESDE_ALERTA = "inspeccion__asignacion"
 
 
 @rol_requerido(*TODOS)
@@ -36,7 +33,7 @@ def lista(request):
     """CU-04: alertas pendientes (por defecto), visualizadas o todas."""
     estado = request.GET.get("estado", "pendientes")
     severidad = request.GET.get("severidad", "")
-    consulta = alertas_con_contexto(_rango(request.user))
+    consulta = solo_lo_propio(alertas_con_contexto(), request.user, DESDE_ALERTA)
     if estado == "pendientes":
         consulta = consulta.filter(visualizada_en__isnull=True)
     elif estado == "visualizadas":
@@ -64,7 +61,7 @@ def lista(request):
 @require_POST
 def visualizar(request, pk):
     """Marca una alerta como visualizada (queda registrado quién y cuándo)."""
-    alerta = alertas_con_contexto(_rango(request.user)).filter(pk=pk).first()
+    alerta = solo_lo_propio(alertas_con_contexto(), request.user, DESDE_ALERTA).filter(pk=pk).first()
     if alerta is None:
         raise Http404
     AlertaService.visualizar(alerta, request.user)

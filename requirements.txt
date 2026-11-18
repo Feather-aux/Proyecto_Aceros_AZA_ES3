@@ -1,9 +1,11 @@
 ﻿asgiref==3.13.0
+bandit==1.9.4
 colorama==0.4.6
 Django==6.1.2
 djangorestframework==3.18.3
 iniconfig==2.3.1
 packaging==26.3
+pip-audit==2.10.1
 pluggy==1.7.0
 psycopg==3.3.6
 psycopg-binary==3.3.6

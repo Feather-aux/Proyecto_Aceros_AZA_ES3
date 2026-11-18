@@ -7,7 +7,7 @@ y gestion.py).
 
 from django import forms
 from django.contrib.auth import password_validation
-from django.contrib.auth.forms import SetPasswordForm
+from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.db import models
 
 from .models import EstadoUsuario, Rol, Usuario
@@ -71,6 +71,29 @@ class FormularioNuevaContrasena(SetPasswordForm):
         self.fields["new_password2"].label = "Repite la nueva contraseña"
         for campo in self.fields.values():
             campo.widget.attrs["class"] = "form-control"
+
+
+class FormularioCambiarMiContrasena(PasswordChangeForm):
+    """SC-01: la persona cambia su propia contraseña. Pide la actual, como exige cualquier cambio propio.
+
+    Hereda de PasswordChangeForm de Django: revisa la contraseña actual, que las dos nuevas coincidan
+    y la política de ES2 §6.1. Aquí se agrega que la nueva sea distinta de la actual.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["old_password"].label = "Contraseña actual"
+        self.fields["new_password1"].label = "Nueva contraseña"
+        self.fields["new_password2"].label = "Repite la nueva contraseña"
+        for campo in self.fields.values():
+            campo.widget.attrs["class"] = "form-control"
+
+    def clean(self):
+        datos = super().clean()
+        actual, nueva = datos.get("old_password"), datos.get("new_password1")
+        if actual and nueva and actual == nueva:
+            self.add_error("new_password1", "La nueva contraseña debe ser distinta de la actual.")
+        return datos
 
 
 # ---------- Gestión de usuarios (CU-11) ----------

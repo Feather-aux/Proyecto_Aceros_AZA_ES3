@@ -159,7 +159,8 @@ def generar(por, horas=8, intervalo_minutos=5, semilla=7, proporcion_rechazo=0.0
             (mitad, f"{PREFIJO}L-003", "carla"),
         ]
 
-        # Línea de tiempo con todo lo que pasa, en orden: aperturas, turnos, mediciones, deshabilitación y cierres.
+        # Línea de tiempo con todo lo que pasa. En un mismo instante: aperturas, cierres, turnos y mediciones.
+        # El cierre va antes que los turnos: a la mitad, Ana entrega L-001 y recién ahí toma L-002 (RN-09).
         sucesos = [(momento, 0.5, "turno", (codigo, clave)) for momento, codigo, clave in turnos]
         for orden, (codigo, (receta, desde, hasta, se_cierra)) in enumerate(plan.items()):
             sucesos.append((desde, 0, "abrir", codigo))
@@ -172,7 +173,7 @@ def generar(por, horas=8, intervalo_minutos=5, semilla=7, proporcion_rechazo=0.0
                 sucesos.append((momento, 1, "medir", generador.siguiente(capturada_en=momento)))
                 momento += paso
             if se_cierra:
-                sucesos.append((hasta, 2, "cerrar", codigo))
+                sucesos.append((hasta, 0.25, "cerrar", codigo))
         sucesos.append((ultimo_cuarto, 1, "deshabilitar", recetas["R-10"]))
         sucesos.sort(key=lambda suceso: (suceso[0], suceso[1]))
 

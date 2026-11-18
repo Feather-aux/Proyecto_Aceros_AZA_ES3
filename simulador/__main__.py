@@ -25,7 +25,8 @@ from .cola import ColaLocal, procesar
 from .generador import ConfiguracionGenerador, Generador
 
 ZONA = ZoneInfo("America/Santiago")
-VARIABLE_TOKEN = "SIMULADOR_TOKEN"
+# bandit B105 cree que es una contraseña: es solo el nombre de la variable de entorno.
+VARIABLE_TOKEN = "SIMULADOR_TOKEN"  # nosec B105
 
 # Códigos de salida del programa (útiles en scripts y en las pruebas).
 SALIDA_OK = 0

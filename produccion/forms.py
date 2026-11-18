@@ -4,11 +4,13 @@ from datetime import timedelta
 
 from django import forms
 from django.db import models
+from django.utils import timezone
 
 from aceros_aza.fechas import inicio_del_dia
 from recetas.models import EstadoReceta, Receta
 from usuarios.models import EstadoUsuario, Rol, Usuario
 
+from . import asignaciones
 from .models import EstadoLote, Lote
 
 
@@ -48,6 +50,18 @@ class FormularioNuevoLote(forms.Form):
         if Lote.objects.filter(codigo=codigo).exists():
             raise forms.ValidationError("Ya existe un lote con este código.")
         return codigo
+
+    def clean_usuario(self):
+        """RN-09 (D-15): el error queda junto al campo «Operador a cargo», no al final del formulario."""
+        operador = self.cleaned_data["usuario"]
+        if operador is not None:
+            otro = asignaciones.turno_que_se_cruza(operador, timezone.now())
+            if otro is not None:
+                raise forms.ValidationError(
+                    f"{operador.nombre_completo} ya está a cargo del lote {otro.lote.codigo}: "
+                    "debe entregar ese turno antes de tomar otro lote."
+                )
+        return operador
 
 
 class FiltroLotes(forms.Form):

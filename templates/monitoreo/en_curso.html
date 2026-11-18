@@ -53,7 +53,7 @@
         <dd class="col-sm-9" data-campo="limites">{{ ultimo.limites }}</dd>
       </dl>
       <a class="btn btn-outline-secondary btn-sm mt-3" data-campo="detalle"
-         {% if ultimo %}href="{% url 'monitoreo:detalle' ultimo.id %}"{% endif %}>Ver detalle</a>
+          {% if ultimo.ver_detalle %}href="{% url 'monitoreo:detalle' ultimo.id %}"{% else %}hidden{% endif %}>Ver detalle</a>
     </div>
   </div>
 

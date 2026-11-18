@@ -46,7 +46,7 @@
               <td class="fw-semibold"><a href="{% url 'produccion:detalle' lote.pk %}">{{ lote.codigo }}</a></td>
               <td>{{ lote.receta.codigo }}</td>
               <td>{{ lote.turno }}</td>
-              <td>{{ lote.usuario.nombre_completo|default:"Sin asignar" }}</td>
+              <td>{% if lote.abierto %}{{ lote.operador_actual|default:"Sin operador a cargo" }}{% else %}—{% endif %}</td>
               <td class="small text-nowrap">{{ lote.fecha_inicio|date:"d-m-Y H:i" }}</td>
               <td>
                 {% if lote.abierto %}

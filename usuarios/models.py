@@ -101,6 +101,10 @@ class Usuario(AbstractBaseUser):
     intentos_fallidos = models.PositiveSmallIntegerField(default=0)
     bloqueado_hasta = models.DateTimeField(null=True, blank=True)
 
+    # SC-01: True cuando la contraseña la definió el Administrador. La persona debe cambiarla
+    # antes de usar el sistema (así nadie más conoce su clave). Lo exige usuarios/middleware.py.
+    debe_cambiar_contrasena = models.BooleanField("debe cambiar la contraseña", default=False)
+
     creado_en = models.DateTimeField(auto_now_add=True)
 
     USERNAME_FIELD = "email"  # el login usa el email, no un "username"

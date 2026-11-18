@@ -51,6 +51,22 @@ jobs:
       - name: Estilo (ruff)
         run: ruff check --output-format=github .
 
+      - name: Seguridad del código (bandit)
+        run: bandit -c pyproject.toml -r . -q
+
+      - name: Dependencias con vulnerabilidades conocidas (pip-audit)
+        run: pip-audit -r requirements.txt
+
+      # Revisa la configuración tal como quedará en Azure: HTTPS, HSTS, correo real y una
+      # SECRET_KEY larga y aleatoria (se genera aquí, solo para esta revisión).
+      - name: Configuración de producción (check --deploy)
+        env:
+          HTTPS: "True"
+          EMAIL_HOST: smtp.ejemplo.invalid
+        run: |
+          SECRET_KEY=$(python -c "import secrets; print(secrets.token_urlsafe(50))") \
+            python manage.py check --deploy --fail-level WARNING
+
       - name: Migraciones al día con los modelos
         run: python manage.py makemigrations --check --dry-run
 

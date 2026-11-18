@@ -5,7 +5,11 @@
 {% block pagina %}
 <h1 class="h3 mb-1">Historial de inspecciones</h1>
 {% if operador %}
-  <p class="text-muted">Se muestran solo las inspecciones de tu turno actual ({{ turno }}, {{ turno_inicio|date:"d-m-Y H:i" }} a {{ turno_fin|date:"H:i" }}).</p>
+  {% if mi_turno %}
+    <p class="text-muted">Se muestran solo tus inspecciones del turno en curso: lote {{ mi_turno.lote.codigo }}, desde el {{ mi_turno.inicio|date:"d-m-Y H:i" }}.</p>
+  {% else %}
+    <div class="alert alert-secondary">No tienes un turno en curso. Toma un lote en «Monitoreo en curso» para ver aquí tus inspecciones.</div>
+  {% endif %}
 {% else %}
   <p class="text-muted">Consulta histórica con filtros combinados. Las fechas se interpretan en hora de Santiago.</p>
 {% endif %}

@@ -68,21 +68,13 @@ def historial(*, desde=None, hasta=None, lote=None, receta=None, estado=None, op
     return consulta.order_by("-capturada_en", "-id")
 
 
-def inspeccion_por_id(pk, rango=None):
-    """Una inspección, o None si no existe o está fuera del rango permitido."""
-    consulta = _base().select_related("asignacion").filter(pk=pk)
-    if rango:
-        consulta = consulta.filter(capturada_en__gte=rango[0], capturada_en__lt=rango[1])
-    return consulta.first()
+def inspeccion_por_id(pk):
+    """Consulta de una inspección con su contexto. Qué puede ver cada rol lo decide la vista (D-16)."""
+    return _base().select_related("asignacion").filter(pk=pk)
 
 
-def alertas_con_contexto(rango=None):
+def alertas_con_contexto():
     """Alertas con su inspección cargada (sin consultas extra al listar)."""
-    consulta = Alerta.objects.select_related(
+    return Alerta.objects.select_related(
         "severidad", "inspeccion__batch__lote", "inspeccion__receta", "inspeccion__estado", "visualizada_por"
     )
-    if rango:
-        consulta = consulta.filter(
-            inspeccion__capturada_en__gte=rango[0], inspeccion__capturada_en__lt=rango[1]
-        )
-    return consulta
