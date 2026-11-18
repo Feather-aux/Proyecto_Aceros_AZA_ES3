@@ -7,7 +7,7 @@
 
   new Chart(document.getElementById("grafico-tasa"), {
     type: "bar",
-    data: { labels: d.etiquetas, datasets: [{ label: "Tasa de aprobación (%)", data: d.tasas, backgroundColor: "#0d6efd" }] },
+    data: { labels: d.etiquetas, datasets: [{ label: "Tasa de aprobación (%)", data: d.tasas, backgroundColor: "#276749" }] },
     options: {
       responsive: true,
       plugins: { legend: { display: false }, title: { display: true, text: "Tasa de aprobación (%)" } },
@@ -20,9 +20,9 @@
     data: {
       labels: d.etiquetas,
       datasets: [
-        { label: "Aprobadas", data: d.aprobadas, backgroundColor: "#198754" },
-        { label: "Rechazadas", data: d.rechazadas, backgroundColor: "#dc3545" },
-        { label: "Sin receta", data: d.sin_receta, backgroundColor: "#6c757d" }
+        { label: "Aprobadas", data: d.aprobadas, backgroundColor: "#2e7d32" },
+        { label: "Rechazadas", data: d.rechazadas, backgroundColor: "#c62828" },
+        { label: "Sin receta", data: d.sin_receta, backgroundColor: "#6b6b6b" }
       ]
     },
     options: {

@@ -1,47 +1,42 @@
-{% extends "base.html" %}
+{% extends "layout/publico.html" %}
 
 {% block titulo %}Iniciar sesión · Aceros AZA{% endblock %}
 
-{% block contenido %}
-<main class="container d-flex align-items-center justify-content-center min-vh-100">
-  <div class="card shadow-sm w-100" style="max-width: 24rem;">
-    <div class="card-body p-4">
-      <h1 class="h4 mb-1">Aceros AZA</h1>
-      <p class="text-muted">Monitoreo y trazabilidad del trefilado</p>
-      {% for mensaje in messages %}
-        <output class="alert alert-success d-block">{{ mensaje }}</output>
-      {% endfor %}
+{% block tarjeta %}
+  <div class="aza-etiqueta">Acceso al sistema</div>
+  <h1>Bienvenido de nuevo</h1>
+  <p class="text-muted">Inicia sesión con tu correo institucional.</p>
+  {% for mensaje in messages %}
+    <output class="alert alert-success d-block">{{ mensaje }}</output>
+  {% endfor %}
 
-      {% if formulario.non_field_errors %}
-        <div class="alert alert-danger" role="alert">
-          {% for error in formulario.non_field_errors %}{{ error }}{% endfor %}
-        </div>
-      {% endif %}
-
-      <form method="post" novalidate>
-        {% csrf_token %}
-        <input type="hidden" name="next" value="{{ siguiente }}">
-
-        <div class="mb-3">
-          <label for="{{ formulario.email.id_for_label }}" class="form-label">{{ formulario.email.label }}</label>
-          {{ formulario.email }}
-          {% if formulario.email.errors %}
-            <div id="{{ formulario.email.auto_id }}_error" class="text-danger small">{{ formulario.email.errors|join:" " }}</div>
-          {% endif %}
-        </div>
-
-        <div class="mb-3">
-          <label for="{{ formulario.password.id_for_label }}" class="form-label">{{ formulario.password.label }}</label>
-          {{ formulario.password }}
-          {% if formulario.password.errors %}
-            <div id="{{ formulario.password.auto_id }}_error" class="text-danger small">{{ formulario.password.errors|join:" " }}</div>
-          {% endif %}
-        </div>
-
-        <button type="submit" class="btn btn-success w-100">Ingresar</button>
-      </form>
-        <p class="mt-3 mb-0 text-center"><a href="{% url 'recuperar' %}">¿Olvidó su contraseña?</a></p>
+  {% if formulario.non_field_errors %}
+    <div class="alert alert-danger" role="alert">
+      {% for error in formulario.non_field_errors %}{{ error }}{% endfor %}
     </div>
-  </div>
-</main>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ siguiente }}">
+
+    <div class="mb-3">
+      <label for="{{ formulario.email.id_for_label }}" class="form-label">{{ formulario.email.label }}</label>
+      {{ formulario.email }}
+      {% if formulario.email.errors %}
+        <div id="{{ formulario.email.auto_id }}_error" class="text-danger small">{{ formulario.email.errors|join:" " }}</div>
+      {% endif %}
+    </div>
+
+    <div class="mb-2">
+      <label for="{{ formulario.password.id_for_label }}" class="form-label">{{ formulario.password.label }}</label>
+      {{ formulario.password }}
+      {% if formulario.password.errors %}
+        <div id="{{ formulario.password.auto_id }}_error" class="text-danger small">{{ formulario.password.errors|join:" " }}</div>
+      {% endif %}
+    </div>
+
+    <div class="d-flex justify-content-end mb-4"><a class="small" href="{% url 'recuperar' %}">¿Olvidó su contraseña?</a></div>
+    <button type="submit" class="btn btn-success w-100">Ingresar {% include "layout/_icono.html" with d="M5 12h14 M13 6l6 6-6 6" %}</button>
+  </form>
 {% endblock %}

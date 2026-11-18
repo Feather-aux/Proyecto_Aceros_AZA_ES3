@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% comment %}
+Marco de las páginas sin sesión (acceso y recuperación), con el diseño de acceso del prototipo ES2.
+Cada página escribe en el bloque «tarjeta».
+{% endcomment %}
+
+{% block contenido %}
+<div class="aza-acceso">
+  <section class="aza-acceso-intro" aria-label="Aceros AZA">
+    <a class="aza-marca" href="{% url 'login' %}"><span class="aza-marca-sigla">AZA</span><span class="aza-marca-texto">Monitoreo<br>y trazabilidad</span></a>
+    <div class="aza-etiqueta">Aceros AZA · Trefilado</div>
+    {# Lema, no título: el único h1 de la página está en la tarjeta (el orden de títulos parte en h1). #}
+    <div class="aza-acceso-lema">El proceso, visible.<br>La calidad, trazable.</div>
+    <p>Un punto de acceso al monitoreo del trefilado, sus resultados y la historia de cada lote.</p>
+    <div class="aza-acceso-lista">
+      <div>{% include "layout/_icono.html" with d="M3 4h18v13H3z M8 21h8 M12 17v4 M6 12l3-3 3 4 5-6" %}Monitoreo operacional</div>
+      <div>{% include "layout/_icono.html" with d="M6 3v18 M18 3v18 M6 7h12 M6 17h12 M6 12h12" %}Trazabilidad de lotes y batches</div>
+      <div>{% include "layout/_icono.html" with d="M4 20V10h4v10 M10 20V4h4v16 M16 20v-7h4v7" %}Indicadores para tomar decisiones</div>
+    </div>
+  </section>
+  <main class="aza-acceso-panel">
+    <div class="aza-acceso-tarjeta">
+      {% block tarjeta %}{% endblock %}
+      <p class="aza-acceso-pie">Acceso solo para personal autorizado de Aceros AZA. Las acciones quedan registradas.</p>
+    </div>
+  </main>
+</div>
+{% endblock %}
