@@ -8,6 +8,7 @@ Dos niveles:
 """
 
 import json
+import sys
 import threading
 import time
 from datetime import datetime
@@ -56,6 +57,23 @@ def test_clasificar_sigue_la_tabla_del_contrato(codigo, accion):
 
 # ---------- Servidor falso ----------
 
+class _ServidorHTTP(ThreadingHTTPServer):
+    """ThreadingHTTPServer que no deja hilos sueltos al terminar la prueba.
+
+    Con demora, el cliente agota su espera y cierra la conexión; el hilo del servidor sigue durmiendo y,
+    al despertar, escribe en un socket cerrado (BrokenPipeError). Si ese hilo quedaba vivo (daemon) e
+    imprimía el error justo cuando Python se cerraba, pytest abortaba con código 134 aunque todo pasara.
+    """
+
+    daemon_threads = False  # server_close() espera a que terminen las peticiones en curso
+
+    def handle_error(self, request, client_address):
+        # Que el cliente cierre antes de la respuesta es justo lo que prueba la demora: no es un error.
+        if isinstance(sys.exc_info()[1], ConnectionError):
+            return
+        super().handle_error(request, client_address)
+
+
 class ServidorFalso:
     """Servidor HTTP en un hilo. `respuesta` = (código, cuerpo) y `demora` en segundos."""
 
@@ -85,7 +103,7 @@ class ServidorFalso:
             def log_message(self, *args):  # silencio en la salida de pytest
                 pass
 
-        self.http = ThreadingHTTPServer(("127.0.0.1", 0), Manejador)
+        self.http = _ServidorHTTP(("127.0.0.1", 0), Manejador)
         self.url = f"http://127.0.0.1:{self.http.server_port}"
         self.hilo = threading.Thread(target=self.http.serve_forever, daemon=True)
 
@@ -156,6 +174,16 @@ def test_si_el_servidor_tarda_demasiado_se_reintenta(falso):
 
     assert respuesta.accion == REINTENTAR
     assert respuesta.codigo_http is None
+
+
+def test_al_cerrar_el_servidor_falso_no_quedan_hilos_sueltos():
+    """Regresión del CI (exit 134): ningún hilo del servidor sigue vivo después de la prueba."""
+    with ServidorFalso() as falso:
+        falso.demora = 1.5  # más que lo que tarda shutdown() en detener el servidor (hasta 0,5 s)
+        ClienteIngesta(falso.url, "t", tiempo_espera=0.1).enviar(resultados()[0])
+
+    sueltos = [hilo for hilo in threading.enumerate() if "process_request_thread" in hilo.name]
+    assert sueltos == []
 
 
 def test_sin_servidor_se_reintenta():
