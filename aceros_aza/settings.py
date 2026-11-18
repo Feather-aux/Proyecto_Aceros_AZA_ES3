@@ -147,11 +147,28 @@ STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+# En desarrollo los correos se muestran en la consola. En producción se definen las
+# variables EMAIL_* y se envían por SMTP con TLS (CU-02: el enlace debe llegar de verdad).
+if os.environ.get("EMAIL_HOST"):
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "OPTIONS": {
+                "host": os.environ["EMAIL_HOST"],
+                "port": int(os.environ.get("EMAIL_PORT", "587")),
+                "username": os.environ.get("EMAIL_HOST_USER", ""),
+                "password": os.environ.get("EMAIL_HOST_PASSWORD", ""),
+                "use_tls": True,
+                "timeout": 10,  # segundos: si el servidor de correo no responde, no se cuelga la página
+            },
+        },
+    }
+else:
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.console.EmailBackend",
+        },
+    }
 
 # Remitente de los correos del sistema (recuperación de contraseña, CU-02).
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "no-responder@aceros-aza.local")
@@ -162,6 +179,21 @@ SESSION_COOKIE_AGE = 30 * 60        # la sesión expira tras 30 min sin activida
 SESSION_SAVE_EVERY_REQUEST = True   # cada petición renueva el plazo: expiración por inactividad
 SESSION_COOKIE_SECURE = not DEBUG   # la cookie solo viaja por HTTPS fuera de desarrollo
 CSRF_COOKIE_SECURE = not DEBUG
+
+# --- HTTPS en producción (ES2 §6.1, RNF-02) ---
+# HTTPS=True solo en el servidor (Azure App Service). En desarrollo y en las pruebas no hay HTTPS.
+HTTPS = os.environ.get("HTTPS", "False") == "True"
+SECURE_SSL_REDIRECT = HTTPS  # una petición por http:// se redirige a https://
+# HSTS: el navegador recuerda usar solo HTTPS durante este tiempo. Se parte con 1 hora;
+# cuando el sitio funcione bien con HTTPS se sube a 1 año (31536000).
+SECURE_HSTS_SECONDS = 3600 if HTTPS else 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS = HTTPS
+# Azure recibe el HTTPS y le pasa la petición a Django por dentro, avisando con este encabezado.
+# Sin esto, Django creería que todo llega por http:// y redirigiría sin fin.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https") if HTTPS else None
+# W021 pide inscribir el dominio en la lista «HSTS preload» de los navegadores. Eso solo
+# puede hacerlo el dueño del dominio principal; un *.azurewebsites.net no se puede inscribir.
+SILENCED_SYSTEM_CHECKS = ["security.W021"]
 
 # --- API REST (Django REST Framework) ---
 # Por defecto la API está CERRADA: sin autenticación ni permisos, toda petición se rechaza.

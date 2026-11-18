@@ -94,7 +94,8 @@ class ClienteIngesta:
             },
         )
         try:
-            with urllib.request.urlopen(peticion, timeout=self.tiempo_espera) as respuesta:
+            # bandit B310 teme URL file://. __init__ ya exige que empiece con http:// o https://.
+            with urllib.request.urlopen(peticion, timeout=self.tiempo_espera) as respuesta:  # nosec B310
                 codigo, datos = respuesta.status, respuesta.read()
         except urllib.error.HTTPError as error:
             # urllib lanza HTTPError para 4xx y 5xx: igual es una respuesta de la API.

@@ -4,9 +4,10 @@ Recibe el mismo QuerySet que muestra el historial (monitoreo.selectores.historia
 exporta es exactamente lo que el usuario filtró en pantalla. No consulta nada por su cuenta.
 """
 
+# bandit B406 avisa sobre leer XML ajeno. Aquí no se lee XML: escape() solo protege el texto del PDF.
 import csv
 from io import BytesIO
-from xml.sax.saxutils import escape
+from xml.sax.saxutils import escape  # nosec B406
 
 from django.utils import timezone
 from reportlab.lib import colors
