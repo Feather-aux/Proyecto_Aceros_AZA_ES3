@@ -9,7 +9,8 @@ Cada página escribe en el bloque «tarjeta».
   <section class="aza-acceso-intro" aria-label="Aceros AZA">
     <a class="aza-marca" href="{% url 'login' %}"><span class="aza-marca-sigla">AZA</span><span class="aza-marca-texto">Monitoreo<br>y trazabilidad</span></a>
     <div class="aza-etiqueta">Aceros AZA · Trefilado</div>
-    <h2>El proceso, visible.<br>La calidad, trazable.</h2>
+    {# Lema, no título: el único h1 de la página está en la tarjeta (el orden de títulos parte en h1). #}
+    <div class="aza-acceso-lema">El proceso, visible.<br>La calidad, trazable.</div>
     <p>Un punto de acceso al monitoreo del trefilado, sus resultados y la historia de cada lote.</p>
     <div class="aza-acceso-lista">
       <div>{% include "layout/_icono.html" with d="M3 4h18v13H3z M8 21h8 M12 17v4 M6 12l3-3 3 4 5-6" %}Monitoreo operacional</div>
