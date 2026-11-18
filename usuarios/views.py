@@ -5,7 +5,7 @@ Las reglas viven en servicios.py, recuperacion.py y gestion.py.
 """
 
 from django.contrib import messages
-from django.contrib.auth import login, logout
+from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
@@ -16,6 +16,8 @@ from django.views.decorators.http import require_POST
 from . import gestion, recuperacion
 from .forms import (
     FiltroUsuarios,
+    FormularioAsignarContrasena,
+    FormularioCambiarMiContrasena,
     FormularioEditarUsuario,
     FormularioLogin,
     FormularioNuevaContrasena,
@@ -138,11 +140,12 @@ def crear_usuario(request):
         if formulario.is_valid():
             datos = formulario.cleaned_data
             usuario = gestion.crear_usuario(
-                datos["nombre_completo"], datos["email"], datos["rol"],
-                por=request.user, construir_enlace=_constructor_de_enlaces(request), request=request,
+                datos["nombre_completo"], datos["email"], datos["rol"], datos["password1"],
+                por=request.user, request=request,
             )
             messages.success(
-                request, f"Cuenta creada. Se envió a {usuario.email} el enlace para definir la contraseña.",
+                request, f"Cuenta {usuario.email} creada con rol {usuario.rol}. "
+                         "Entrégale la contraseña inicial por un canal seguro.",
             )
             return redirect("lista_usuarios")
     else:
@@ -187,14 +190,44 @@ def cambiar_estado_usuario(request, pk):
 
 
 @rol_requerido(*SOLO_ADMINISTRADOR)
-@require_POST
-def reenviar_enlace(request, pk):
-    usuario = get_object_or_404(Usuario, pk=pk)
-    try:
-        gestion.reenviar_enlace(usuario, _constructor_de_enlaces(request))
-    except gestion.OperacionNoPermitida as error:
-        messages.error(request, str(error))
-    else:
-        messages.success(request, f"Se envió a {usuario.email} un enlace nuevo para definir la contraseña.")
-    return redirect("lista_usuarios")
+def asignar_contrasena(request, pk):
+    """SC-01: el Administrador fija directamente la contraseña de OTRA cuenta.
 
+    Para la propia se usa «Cambiar mi contraseña», que pide la contraseña actual: así, quien
+    encuentre una sesión de Administrador abierta no puede quedarse con la cuenta.
+    """
+    usuario = get_object_or_404(Usuario, pk=pk)
+    if usuario.pk == request.user.pk:
+        return redirect("cambiar_mi_contrasena")
+    if request.method == "POST":
+        formulario = FormularioAsignarContrasena(usuario, request.POST)
+        if formulario.is_valid():
+            gestion.asignar_contrasena(usuario, formulario.cleaned_data["password1"], por=request.user,
+                                       request=request)
+            messages.success(
+                request, f"Se actualizó la contraseña de {usuario.email}. Sus sesiones abiertas se cerraron; "
+                         "deberá cambiarla al iniciar sesión.",
+            )
+            return redirect("lista_usuarios")
+    else:
+        formulario = FormularioAsignarContrasena(usuario)
+    return render(request, "usuarios/gestion/contrasena.html", {"formulario": formulario, "usuario_editado": usuario})
+
+
+
+
+@login_required
+def cambiar_mi_contrasena(request):
+    """SC-01: la persona cambia su propia contraseña. Es obligatorio si se la definió el Administrador."""
+    if request.method == "POST":
+        formulario = FormularioCambiarMiContrasena(request.user, request.POST)
+        if formulario.is_valid():
+            usuario = gestion.cambiar_contrasena_propia(
+                request.user, formulario.cleaned_data["new_password1"], request=request,
+            )
+            update_session_auth_hash(request, usuario)  # sin esto, cambiar la clave cerraría esta sesión
+            messages.success(request, "Tu contraseña fue actualizada.")
+            return redirect("inicio")
+    else:
+        formulario = FormularioCambiarMiContrasena(request.user)
+    return render(request, "usuarios/cambiar_contrasena.html", {"formulario": formulario})

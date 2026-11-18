@@ -6,6 +6,7 @@ urlpatterns = [
     path("", views.inicio, name="inicio"),
     path("accounts/login/", views.iniciar_sesion, name="login"),
     path("accounts/logout/", views.cerrar_sesion, name="logout"),
+    path("accounts/cambiar-contrasena/", views.cambiar_mi_contrasena, name="cambiar_mi_contrasena"),  # SC-01
     # Recuperación de contraseña (CU-02). "enviado/" va ANTES que "<str:token>/":
     # Django prueba las rutas en orden y "enviado" también calzaría como token.
     path("accounts/recuperar/", views.solicitar_recuperacion, name="recuperar"),
@@ -16,5 +17,5 @@ urlpatterns = [
     path("usuarios/nuevo/", views.crear_usuario, name="crear_usuario"),
     path("usuarios/<int:pk>/editar/", views.editar_usuario, name="editar_usuario"),
     path("usuarios/<int:pk>/estado/", views.cambiar_estado_usuario, name="cambiar_estado_usuario"),
-    path("usuarios/<int:pk>/enlace/", views.reenviar_enlace, name="reenviar_enlace"),
+    path("usuarios/<int:pk>/contrasena/", views.asignar_contrasena, name="asignar_contrasena"),
 ]

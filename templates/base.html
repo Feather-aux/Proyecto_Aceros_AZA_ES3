@@ -9,5 +9,19 @@
 <body class="bg-light">
   {% block menu %}{% if user.is_authenticated %}{% include "layout/menu.html" %}{% endif %}{% endblock %}
   {% block contenido %}{% endblock %}
+
+  {# Diálogo único de confirmación (SC-01). Lo abre static/js/confirmar.js para los formularios con data-confirmar. #}
+  <dialog id="dialogo-confirmacion" class="border-0 rounded-3 shadow p-0" style="max-width: 32rem; width: 92vw;"
+          aria-labelledby="dialogo-confirmacion-titulo" aria-describedby="dialogo-confirmacion-mensaje">
+    <form method="dialog" class="p-4 mb-0">
+      <h2 id="dialogo-confirmacion-titulo" class="h5">Confirmar acción</h2>
+      <p id="dialogo-confirmacion-mensaje" class="mb-4"></p>
+      <div class="d-flex justify-content-end gap-2">
+        <button type="submit" value="cancelar" class="btn btn-outline-secondary" autofocus>Cancelar</button>
+        <button type="submit" value="confirmar" class="btn btn-primary" id="dialogo-confirmacion-aceptar">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="{% static 'js/confirmar.js' %}" defer></script>
 </body>
 </html>

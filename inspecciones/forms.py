@@ -3,6 +3,7 @@
 from django import forms
 
 from recetas.models import Receta
+from usuarios.models import Rol, Usuario
 
 MIN_RECETAS = 2
 MAX_RECETAS = 8  # más barras que esto ya no se leen en el gráfico
@@ -46,3 +47,30 @@ class CompararForm(PeriodoForm):
         if not MIN_RECETAS <= len(recetas) <= MAX_RECETAS:
             raise forms.ValidationError(f"Elige entre {MIN_RECETAS} y {MAX_RECETAS} recetas.")
         return recetas
+
+
+class OperadorMultipleChoiceField(forms.ModelMultipleChoiceField):
+    def label_from_instance(self, obj):
+        return obj.nombre_completo if obj.is_active else f"{obj.nombre_completo} (inactivo)"
+
+
+class CompararOperadoresForm(PeriodoForm):
+    """SC-01 (RF-25): elige entre 2 y 8 operadores para comparar sus indicadores en un período."""
+
+    operadores = OperadorMultipleChoiceField(
+        label="Operadores a comparar", queryset=Usuario.objects.none(),
+        widget=forms.SelectMultiple(attrs={"class": "form-select", "size": 8}),
+        help_text=f"Elige entre {MIN_RECETAS} y {MAX_RECETAS} (Ctrl o Cmd + clic para varios).",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # También los inactivos: tienen inspecciones históricas.
+        operadores = Usuario.objects.filter(rol__nombre=Rol.OPERADOR)
+        self.fields["operadores"].queryset = operadores.order_by("nombre_completo")
+
+    def clean_operadores(self):
+        operadores = list(self.cleaned_data["operadores"])
+        if not MIN_RECETAS <= len(operadores) <= MAX_RECETAS:
+            raise forms.ValidationError(f"Elige entre {MIN_RECETAS} y {MAX_RECETAS} operadores.")
+        return operadores

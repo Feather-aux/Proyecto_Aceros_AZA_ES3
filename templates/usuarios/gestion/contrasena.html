@@ -1,0 +1,27 @@
+{% extends "layout/app.html" %}
+
+{% block titulo %}Cambiar contraseña · Aceros AZA{% endblock %}
+
+{% block ancho %} style="max-width: 36rem;"{% endblock %}
+
+{% block pagina %}
+  <h1 class="h3">Cambiar contraseña</h1>
+  <p class="text-muted">Cuenta: <strong>{{ usuario_editado.nombre_completo }}</strong> ({{ usuario_editado.email }}, {{ usuario_editado.rol }}).
+    Al guardar se cierran sus sesiones abiertas, se anulan sus enlaces de recuperación pendientes y se levanta un
+    bloqueo por intentos fallidos. Al iniciar sesión, la persona deberá cambiarla por una propia.</p>
+
+  {% if formulario.non_field_errors %}
+    <div class="alert alert-danger" role="alert">{{ formulario.non_field_errors|join:" " }}</div>
+  {% endif %}
+
+  <form method="post" novalidate class="card card-body"
+        data-confirmar="¿Reemplazar la contraseña de {{ usuario_editado.email }}? La contraseña anterior dejará de funcionar."
+        data-confirmar-boton="Cambiar contraseña" data-confirmar-peligro>
+    {% csrf_token %}
+    {% include "usuarios/gestion/_campos.html" %}
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-success">Cambiar contraseña</button>
+      <a class="btn btn-outline-secondary" href="{% url 'lista_usuarios' %}">Cancelar</a>
+    </div>
+  </form>
+{% endblock %}

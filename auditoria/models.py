@@ -22,6 +22,7 @@ class AccionAuditoria(models.Model):
     DESACTIVACION = "Desactivación"
     CIERRE = "Cierre"
     ELIMINACION = "Eliminación"
+    EXPORTACION = "Exportación"  # SC-01: datos que salen del sistema (CSV/PDF)
 
     id = models.SmallAutoField(primary_key=True)
     nombre = models.CharField(max_length=40, unique=True)

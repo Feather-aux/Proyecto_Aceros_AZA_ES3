@@ -1,0 +1,44 @@
+{# Panel de turnos de operador (SC-01). Requiere: turnos (lotes_abiertos_con_turno + propia/resumen), operador (bool). #}
+<section class="card shadow-sm mb-3" aria-labelledby="titulo-turnos">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+    <h2 id="titulo-turnos" class="h6 mb-0">Operador a cargo de cada lote</h2>
+    {% if not operador %}<a class="small" href="{% url 'produccion:turnos' %}">Gestionar turnos</a>{% endif %}
+  </div>
+  <ul class="list-group list-group-flush">
+    {% for fila in turnos %}
+      <li class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+          <strong>{{ fila.lote.codigo }}</strong>
+          {% if fila.asignacion %}
+            · {% if fila.propia %}<span class="badge text-bg-primary">Tú</span>{% else %}{{ fila.asignacion.operador.nombre_completo }}{% endif %}
+            <span class="small text-muted">desde {{ fila.asignacion.inicio|date:"H:i" }}</span>
+            {% if fila.propia %}
+              <span class="small text-muted">· {{ fila.resumen.total }} inspección(es) a tu cargo, aprobación {{ fila.resumen.tasa_texto }}</span>
+            {% endif %}
+          {% else %}
+            · <span class="badge text-bg-secondary">Sin operador a cargo</span>
+          {% endif %}
+        </div>
+        {% if operador %}
+          {% if fila.propia %}
+            <form method="post" action="{% url 'produccion:entregar_turno' fila.asignacion.pk %}" class="mb-0"
+                  data-confirmar="¿Entregar el lote {{ fila.lote.codigo }}? Desde ahora sus inspecciones dejarán de quedar a tu nombre."
+                  data-confirmar-boton="Entregar turno">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-outline-secondary btn-sm">Entregar turno</button>
+            </form>
+          {% else %}
+            <form method="post" action="{% url 'produccion:tomar_turno' fila.lote.pk %}" class="mb-0"
+                  data-confirmar="{% if fila.asignacion %}¿Tomar el lote {{ fila.lote.codigo }}? Relevarás a {{ fila.asignacion.operador.nombre_completo }}: su turno se cerrará ahora.{% else %}¿Quedar a cargo del lote {{ fila.lote.codigo }} desde ahora? Sus inspecciones quedarán a tu nombre.{% endif %}"
+                  data-confirmar-boton="Tomar el lote">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-primary btn-sm">{% if fila.asignacion %}Relevar y tomar el lote{% else %}Tomar el lote{% endif %}</button>
+            </form>
+          {% endif %}
+        {% endif %}
+      </li>
+    {% empty %}
+      <li class="list-group-item text-muted">No hay lotes abiertos.</li>
+    {% endfor %}
+  </ul>
+</section>

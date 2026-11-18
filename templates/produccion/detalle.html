@@ -25,7 +25,7 @@
       <dd class="col-sm-8">{{ lote.receta.limite_min }}° – {{ lote.receta.limite_max }}°</dd>
       <dt class="col-sm-4">Turno</dt>
       <dd class="col-sm-8">{{ lote.turno }}</dd>
-      <dt class="col-sm-4">Operador a cargo</dt>
+      <dt class="col-sm-4">Operador asignado al abrir</dt>
       <dd class="col-sm-8">{{ lote.usuario.nombre_completo|default:"Sin asignar" }}</dd>
       <dt class="col-sm-4">Inicio</dt>
       <dd class="col-sm-8">{{ lote.fecha_inicio|date:"d-m-Y H:i" }}</dd>
@@ -38,18 +38,37 @@
 
   <div class="d-flex flex-wrap gap-2 mb-4">
     {% if lote.abierto %}
-      <form method="post" action="{% url 'produccion:cerrar' lote.pk %}">
+      <form method="post" action="{% url 'produccion:cerrar' lote.pk %}"
+            data-confirmar="¿Cerrar el lote {{ lote.codigo }}? Desde ahora no admitirá inspecciones nuevas y se cerrará el turno del operador a cargo. Esta acción no se puede deshacer."
+            data-confirmar-boton="Cerrar lote" data-confirmar-peligro>
         {% csrf_token %}
         <button type="submit" class="btn btn-outline-danger">Cerrar lote</button>
       </form>
     {% endif %}
     {% if cantidad_batches == 0 %}{# con batches no se elimina (RN-06); el servicio también lo impide #}
-      <form method="post" action="{% url 'produccion:eliminar' lote.pk %}">
+      <form method="post" action="{% url 'produccion:eliminar' lote.pk %}"
+            data-confirmar="¿Eliminar el lote {{ lote.codigo }}? Solo se puede porque aún no tiene batches. La auditoría conservará constancia de que existió."
+            data-confirmar-boton="Eliminar lote" data-confirmar-peligro>
         {% csrf_token %}
         <button type="submit" class="btn btn-outline-secondary">Eliminar lote creado por error</button>
       </form>
     {% endif %}
   </div>
+
+  <section class="mb-4" aria-labelledby="titulo-turnos">
+    <h2 id="titulo-turnos" class="h5">Turnos de operador</h2>
+    {% if turnos %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle bg-white">
+          <thead class="table-light"><tr><th scope="col">Operador</th><th scope="col">Turno de planta</th><th scope="col">Inicio</th><th scope="col">Término</th><th scope="col">Motivo de término</th></tr></thead>
+          <tbody>{% for turno in turnos %}<tr>{% include "produccion/_fila_turno.html" %}</tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted">Ningún operador ha estado a cargo de este lote.</p>
+    {% endif %}
+    <a class="small" href="{% url 'produccion:turnos' %}">Gestionar turnos</a>
+  </section>
 
   <section aria-labelledby="titulo-eventos">
     <h2 id="titulo-eventos" class="h5">Bitácora del lote</h2>

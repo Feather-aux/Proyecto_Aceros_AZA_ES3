@@ -108,7 +108,7 @@ def test_cercania_muestra_alerta_amarilla(client, operador, lote_batch):  # CP-1
     assert "text-bg-success" in html and "alert-warning" in html
 
 
-def test_json_trae_los_campos_para_el_refresco(client, operador, lote_batch):
+def test_json_trae_los_campos_para_el_refresco(client, supervisor, lote_batch):
     crear_inspeccion(lote_batch[1], 195)
     datos = client.get(ULTIMO).json()
     assert datos["hay_datos"] is True
@@ -189,13 +189,12 @@ def test_supervisor_ve_todo_y_puede_acotar_al_turno(client, supervisor, lote_bat
     assert client.get(HISTORIAL, {"solo_turno": "on"}).context["total"] == 1
 
 
-def test_operador_solo_ve_su_turno(client, operador, lote_batch):  # RBAC de ES2
-    _, batch = lote_batch
-    crear_inspeccion(batch, 180, minutos_atras=1)
-    crear_inspeccion(batch, 181, minutos_atras=60 * 24 * 2)
+def test_operador_sin_turno_no_ve_inspecciones(client, operador, lote_batch):
+    """D-16: sin turno en curso, nada. Los demás casos están en test_operador_lo_propio.py."""
+    crear_inspeccion(lote_batch[1], 180, minutos_atras=1)
     respuesta = client.get(HISTORIAL)
-    assert respuesta.context["total"] == 1
-    assert "tu turno actual" in pagina(respuesta)
+    assert respuesta.context["total"] == 0
+    assert "No tienes un turno en curso" in pagina(respuesta)
 
 
 def test_historial_pagina_de_a_25(client, supervisor, lote_batch):
@@ -249,12 +248,12 @@ def test_filtro_por_severidad(client, supervisor, lote_batch):
     assert [f["alerta"].severidad.nombre for f in filas] == [SeveridadAlerta.ADVERTENCIA]
 
 
-def test_visualizar_alerta(client, operador, lote_batch):
+def test_visualizar_alerta(client, supervisor, lote_batch):
     alerta = crear_inspeccion(lote_batch[1], 195).alerta
     respuesta = client.post(f"{ALERTAS}{alerta.pk}/visualizar/")
     assert respuesta.status_code == 302 and respuesta.url == ALERTAS
     alerta.refresh_from_db()
-    assert alerta.visualizada and alerta.visualizada_por == operador
+    assert alerta.visualizada and alerta.visualizada_por == supervisor
 
 
 def test_visualizar_no_acepta_get(client, operador, lote_batch):
@@ -264,7 +263,7 @@ def test_visualizar_no_acepta_get(client, operador, lote_batch):
     assert not alerta.visualizada
 
 
-def test_visualizar_con_next_externo_se_ignora(client, operador, lote_batch):
+def test_visualizar_con_next_externo_se_ignora(client, supervisor, lote_batch):
     alerta = crear_inspeccion(lote_batch[1], 195).alerta
     respuesta = client.post(f"{ALERTAS}{alerta.pk}/visualizar/", {"next": "https://sitio-malo.com"})
     assert respuesta.url == ALERTAS

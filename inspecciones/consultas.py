@@ -1,6 +1,6 @@
 """Consultas de lectura de los módulos 11 y 12: trazabilidad de lote e indicadores.
 
-Cubre: CU-06, CU-07, CU-08 · RF-15, RF-16, RF-17, RF-18.
+Cubre: CU-06, CU-07, CU-08 · RF-15, RF-16, RF-17, RF-18 · SC-01 (RF-24, RF-25: indicadores por operador).
 Es solo lectura: nada de aquí crea, cambia ni borra datos (las alertas son inmutables, RN-07).
 
 Definición usada en todos los indicadores (SUPUESTO ACADÉMICO por validar con la contraparte):
@@ -12,6 +12,8 @@ se muestran aparte para que no queden ocultas.
 from dataclasses import dataclass
 from datetime import datetime, time
 from decimal import ROUND_HALF_UP, Decimal
+from math import sqrt
+from statistics import median
 
 from django.db.models import Avg, Count, Max, Min, Q
 from django.db.models.functions import ExtractHour
@@ -24,7 +26,11 @@ from produccion.models import EventoLote, Lote, Turno
 from .models import EstadoInspeccion, Inspeccion
 
 SIN_RECETA_TEXTO = "Sin receta asociada"
+SIN_OPERADOR_TEXTO = "Sin operador asignado"
 LIMITE_LOTES = 20  # el dashboard muestra los últimos lotes del período, no cientos
+# SC-01 (RN-11), SUPUESTO ACADÉMICO: con menos resultados evaluados, la tasa de un operador cambia demasiado
+# con cada inspección para compararla con otra. Se muestra, pero marcada como «muestra insuficiente».
+MUESTRA_MINIMA = 30
 
 
 # ---------------------------------------------------------------------------
@@ -44,6 +50,62 @@ def formato_tasa(tasa):
     if tasa is None:
         return "—"
     return f"{tasa:.1f}".replace(".", ",") + " %"
+
+
+def _porcentaje(fraccion):
+    return (Decimal(str(fraccion)) * 100).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+
+
+def muestra_suficiente(aprobadas, rechazadas):
+    """RN-11: True si hay al menos MUESTRA_MINIMA resultados evaluados (aprobadas + rechazadas)."""
+    return aprobadas + rechazadas >= MUESTRA_MINIMA
+
+
+def intervalo_wilson(aprobadas, rechazadas, z=1.96):
+    """Rango probable (95 %) de la tasa de aprobación real, en %, como (mínimo, máximo); None sin datos.
+
+    Intervalo de Wilson: con pocos datos el rango es ancho, y así se ve cuánto puede cambiar la tasa
+    por azar. Dos operadores cuyos rangos se superponen mucho no se distinguen con estos datos.
+    """
+    n = aprobadas + rechazadas
+    if n == 0:
+        return None
+    p = aprobadas / n
+    denominador = 1 + z * z / n
+    centro = (p + z * z / (2 * n)) / denominador
+    margen = z * sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denominador
+    return _porcentaje(max(0.0, centro - margen)), _porcentaje(min(1.0, centro + margen))
+
+
+def tasa_esperada(evaluadas_por_receta, tasa_planta_por_receta):
+    """Tasa (en %) que habría logrado la planta con la misma mezcla de recetas que trabajó el operador.
+
+    `evaluadas_por_receta`: {receta_id: aprobadas + rechazadas del operador}.
+    `tasa_planta_por_receta`: {receta_id: tasa de toda la planta en esa receta, como fracción 0–1}.
+    Así no se castiga a quien recibe las recetas más difíciles: se le compara con lo que la planta
+    logra en ESAS recetas. Devuelve None si el operador no tiene resultados evaluados.
+    """
+    total = sum(evaluadas_por_receta.values())
+    if total == 0:
+        return None
+    suma = sum(n * tasa_planta_por_receta[receta] for receta, n in evaluadas_por_receta.items() if n)
+    return _porcentaje(suma / total)
+
+
+def formato_diferencia(diferencia):
+    """Decimal('2.0') -> '+2,0 pts'; Decimal('-1.5') -> '−1,5 pts'; None -> '—'."""
+    if diferencia is None:
+        return "—"
+    signo = "+" if diferencia > 0 else ("−" if diferencia < 0 else "±")
+    return f"{signo}{abs(diferencia):.1f}".replace(".", ",") + " pts"
+
+
+def mediana_minutos(duraciones):
+    """Mediana de una lista de timedelta, en minutos con 1 decimal; None si está vacía."""
+    if not duraciones:
+        return None
+    minutos = median(d.total_seconds() / 60 for d in duraciones)
+    return Decimal(str(minutos)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
 
 
 # ---------------------------------------------------------------------------
@@ -188,6 +250,96 @@ class IndicadorService:
         return filas
 
     @staticmethod
+    def por_operador(desde=None, hasta=None, operadores=None):
+        """Una fila por operador con inspecciones atribuidas en el período (RF-24), por nombre.
+
+        Además de los conteos y la tasa, cada fila trae:
+        - rango: intervalo de Wilson de la tasa (cuánto puede variar por azar).
+        - esperada: tasa de la planta con la misma mezcla de recetas del operador; diferencia = tasa − esperada.
+        - suficiente: RN-11, al menos MUESTRA_MINIMA resultados evaluados.
+        - alertas: alertas de sus inspecciones; respuesta_min: mediana de minutos hasta que se visualizaron.
+        `operadores` (opcional) limita a esos usuarios y conserva su orden, con ceros si no tuvieron datos.
+        Al final va «Sin operador asignado» si hubo inspecciones sin operador (solo conteos: no se compara).
+        """
+        periodo = IndicadorService.inspecciones(desde, hasta)
+        planta = {
+            dato["receta_id"]: dato
+            for dato in periodo.filter(receta__isnull=False).values("receta_id").annotate(**_agregados())
+        }
+        tasa_planta = {
+            receta: dato["aprobadas"] / (dato["aprobadas"] + dato["rechazadas"])
+            for receta, dato in planta.items() if dato["aprobadas"] + dato["rechazadas"]
+        }
+        consulta = periodo if operadores is None else periodo.filter(operador__in=operadores)
+        datos = consulta.values("operador_id", "operador__nombre_completo", "receta_id").annotate(**_agregados())
+
+        acumulado = {}
+        for dato in datos:
+            fila = acumulado.setdefault(dato["operador_id"], {
+                "operador_id": dato["operador_id"],
+                "nombre": dato["operador__nombre_completo"] or SIN_OPERADOR_TEXTO,
+                "total": 0, "aprobadas": 0, "rechazadas": 0, "sin_receta": 0,
+                "suma_angulos": Decimal("0"), "angulo_minimo": None, "angulo_maximo": None,
+                "evaluadas_por_receta": {},
+            })
+            for clave in ("total", "aprobadas", "rechazadas", "sin_receta"):
+                fila[clave] += dato[clave]
+            fila["suma_angulos"] += Decimal(str(dato["angulo_promedio"])) * dato["total"]
+            for clave, funcion in (("angulo_minimo", min), ("angulo_maximo", max)):
+                fila[clave] = dato[clave] if fila[clave] is None else funcion(fila[clave], dato[clave])
+            if dato["receta_id"] is not None:
+                fila["evaluadas_por_receta"][dato["receta_id"]] = dato["aprobadas"] + dato["rechazadas"]
+
+        respuestas, alertas = IndicadorService._alertas_por_operador(consulta)
+
+        def completar(fila):
+            fila["angulo_promedio"] = fila.pop("suma_angulos") / fila["total"] if fila["total"] else None
+            evaluadas_por_receta = fila.pop("evaluadas_por_receta", {})
+            _completar(fila)
+            fila["suficiente"] = muestra_suficiente(fila["aprobadas"], fila["rechazadas"])
+            fila["rango"] = intervalo_wilson(fila["aprobadas"], fila["rechazadas"])
+            fila["rango_texto"] = "—" if fila["rango"] is None else \
+                f"{formato_tasa(fila['rango'][0])} – {formato_tasa(fila['rango'][1])}"
+            fila["esperada"] = tasa_esperada(evaluadas_por_receta, tasa_planta)
+            fila["esperada_texto"] = formato_tasa(fila["esperada"])
+            fila["diferencia"] = (
+                None if fila["tasa"] is None or fila["esperada"] is None else fila["tasa"] - fila["esperada"]
+            )
+            fila["diferencia_texto"] = formato_diferencia(fila["diferencia"])
+            fila["alertas"] = alertas.get(fila["operador_id"], 0)
+            fila["respuesta_min"] = mediana_minutos(respuestas.get(fila["operador_id"], []))
+            return fila
+
+        sin_operador = acumulado.pop(None, None)
+        if operadores is None:
+            filas = sorted((completar(f) for f in acumulado.values()), key=lambda f: f["nombre"].lower())
+            if sin_operador is not None:
+                filas.append(completar(sin_operador))
+            return filas
+        filas = []
+        for operador in operadores:
+            fila = acumulado.get(operador.pk) or {
+                "operador_id": operador.pk, "nombre": operador.nombre_completo, "total": 0, "aprobadas": 0,
+                "rechazadas": 0, "sin_receta": 0, "suma_angulos": Decimal("0"), "angulo_minimo": None,
+                "angulo_maximo": None, "evaluadas_por_receta": {},
+            }
+            filas.append(completar(fila))
+        return filas
+
+    @staticmethod
+    def _alertas_por_operador(inspecciones):
+        """({operador_id: [tiempos de respuesta]}, {operador_id: cantidad de alertas}) de esas inspecciones."""
+        respuestas, cantidad = {}, {}
+        filas = Alerta.objects.filter(inspeccion__in=inspecciones.values("pk")).values_list(
+            "inspeccion__operador_id", "emitida_en", "visualizada_en",
+        )
+        for operador_id, emitida, visualizada in filas:
+            cantidad[operador_id] = cantidad.get(operador_id, 0) + 1
+            if visualizada is not None and visualizada >= emitida:
+                respuestas.setdefault(operador_id, []).append(visualizada - emitida)
+        return respuestas, cantidad
+
+    @staticmethod
     def comparar_recetas(recetas, desde=None, hasta=None):
         """Una fila por receta, en el orden recibido; una receta sin inspecciones sale con ceros (CU-07)."""
         recetas = list(recetas)
@@ -309,7 +461,8 @@ class TrazabilidadService:
         inspecciones = Inspeccion.objects.filter(batch__lote=lote)  # el manager ya trae estado, receta y batch
         entradas = []
         for i in inspecciones:
-            partes = [f"Batch {i.batch.codigo_externo}", formato_grados(i.angulo_grados), i.estado.nombre]
+            partes = [f"Batch {i.batch.codigo_externo}", formato_grados(i.angulo_grados), i.estado.nombre,
+                      f"a cargo de {i.operador.nombre_completo}" if i.operador_id else "sin operador asignado"]
             if i.limite_min_aplicado is not None:
                 partes.append(
                     f"límites {formato_grados(i.limite_min_aplicado)} – {formato_grados(i.limite_max_aplicado)}"

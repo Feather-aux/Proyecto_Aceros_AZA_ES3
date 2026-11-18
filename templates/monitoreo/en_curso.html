@@ -21,6 +21,8 @@
   </form>
 </div>
 
+{% include "monitoreo/_turnos.html" %}
+
 <div id="panel-monitoreo" data-url="{{ url_datos }}" data-cada="{{ refresco_ms }}">
 
   <div id="alerta-banner" class="alert {% if ultimo.alerta %}alert-{{ ultimo.alerta.clase }}{% endif %}" role="alert" {% if not ultimo.alerta %}hidden{% endif %}>
@@ -43,13 +45,15 @@
         <dd class="col-sm-9"><span data-campo="fecha">{{ ultimo.fecha }}</span> <span data-campo="hora">{{ ultimo.hora }}</span></dd>
         <dt class="col-sm-3">Lote / batch</dt>
         <dd class="col-sm-9"><span data-campo="lote">{{ ultimo.lote }}</span> / <span data-campo="batch">{{ ultimo.batch }}</span></dd>
+        <dt class="col-sm-3">Operador a cargo</dt>
+        <dd class="col-sm-9" data-campo="operador">{{ ultimo.operador }}</dd>
         <dt class="col-sm-3">Receta</dt>
         <dd class="col-sm-9" data-campo="receta">{{ ultimo.receta }}</dd>
         <dt class="col-sm-3">Límites aplicados</dt>
         <dd class="col-sm-9" data-campo="limites">{{ ultimo.limites }}</dd>
       </dl>
       <a class="btn btn-outline-secondary btn-sm mt-3" data-campo="detalle"
-         {% if ultimo %}href="{% url 'monitoreo:detalle' ultimo.id %}"{% endif %}>Ver detalle</a>
+          {% if ultimo.ver_detalle %}href="{% url 'monitoreo:detalle' ultimo.id %}"{% else %}hidden{% endif %}>Ver detalle</a>
     </div>
   </div>
 

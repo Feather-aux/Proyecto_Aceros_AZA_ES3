@@ -18,7 +18,8 @@
     <div class="alert alert-danger" role="alert">{{ formulario.non_field_errors|join:" " }}</div>
   {% endif %}
 
-  <form method="post" novalidate class="card card-body">
+  <form method="post" novalidate class="card card-body"
+        {% if receta %}data-confirmar="¿Guardar los cambios de la receta {{ receta.codigo }}? Los nuevos límites se aplicarán a las inspecciones siguientes; las ya registradas conservan los suyos." data-confirmar-boton="Guardar cambios"{% endif %}>
     {% csrf_token %}
     {% for campo in formulario %}
       {% if campo.widget_type == "checkbox" %}

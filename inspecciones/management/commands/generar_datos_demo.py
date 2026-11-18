@@ -51,7 +51,8 @@ class Command(BaseCommand):
         estados = ", ".join(f"{nombre}: {cantidad}" for nombre, cantidad in sorted(resumen.por_estado.items()))
         self.stdout.write(self.style.SUCCESS(
             f"Listo: {resumen.recetas} recetas, {resumen.lotes} lotes, {resumen.inspecciones} inspecciones "
-            f"({estados}) y {resumen.alertas} alertas. Auditoría a nombre de {por.email}."
+            f"({estados}) y {resumen.alertas} alertas; {resumen.operadores} operadores y {resumen.turnos} turnos. "
+            f"Auditoría a nombre de {por.email}."
         ))
 
     @staticmethod

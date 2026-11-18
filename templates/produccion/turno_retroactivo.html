@@ -1,0 +1,33 @@
+{% extends "layout/app.html" %}
+
+{% block titulo %}Registrar turno pasado · Aceros AZA{% endblock %}
+
+{% block ancho %} style="max-width: 36rem;"{% endblock %}
+
+{% block pagina %}
+  <h1 class="h3">Registrar turno pasado</h1>
+  <p class="text-muted">Para un turno que el operador no marcó. Solo se le atribuyen las inspecciones de ese lote y horario
+    que estaban <strong>sin operador</strong>; las que ya tenían operador no cambian. Las horas son de Santiago.
+    Queda registrado en la bitácora del lote y en la auditoría.</p>
+
+  {% if formulario.non_field_errors %}
+    <div class="alert alert-danger" role="alert">{{ formulario.non_field_errors|join:" " }}</div>
+  {% endif %}
+
+  <form method="post" novalidate class="card card-body"
+        data-confirmar="¿Registrar este turno pasado? Las inspecciones sin operador de ese horario quedarán a nombre del operador elegido."
+        data-confirmar-boton="Registrar turno">
+    {% csrf_token %}
+    {% for campo in formulario %}
+      <div class="mb-3">
+        <label for="{{ campo.id_for_label }}" class="form-label">{{ campo.label }}</label>
+        {{ campo }}
+        {% if campo.errors %}<div id="{{ campo.auto_id }}_error" class="text-danger small">{{ campo.errors|join:" " }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-success">Registrar turno</button>
+      <a class="btn btn-outline-secondary" href="{% url 'produccion:turnos' %}">Cancelar</a>
+    </div>
+  </form>
+{% endblock %}

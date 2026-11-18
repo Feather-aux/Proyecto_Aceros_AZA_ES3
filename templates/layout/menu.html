@@ -9,14 +9,16 @@
       <li class="nav-item"><a class="nav-link {% if vista == 'alertas:lista' %}active fw-semibold{% endif %}" href="{% url 'alertas:lista' %}">Alertas</a></li>
       {% if user.rol.nombre != 'Operador' %}
       <li class="nav-item"><a class="nav-link {% if vista == 'reportes:trazabilidad' or vista == 'reportes:trazabilidad_lote' %}active fw-semibold{% endif %}" href="{% url 'reportes:trazabilidad' %}">Trazabilidad</a></li>
+      <li class="nav-item"><a class="nav-link {% if vista == 'produccion:turnos' or vista == 'produccion:turno_retroactivo' %}active fw-semibold{% endif %}" href="{% url 'produccion:turnos' %}">Turnos</a></li>
       <li class="nav-item"><a class="nav-link {% if vista == 'reportes:indicadores' %}active fw-semibold{% endif %}" href="{% url 'reportes:indicadores' %}">Indicadores</a></li>
       <li class="nav-item"><a class="nav-link {% if vista == 'reportes:comparar' %}active fw-semibold{% endif %}" href="{% url 'reportes:comparar' %}">Comparar recetas</a></li>
+      <li class="nav-item"><a class="nav-link {% if vista == 'reportes:comparar_operadores' %}active fw-semibold{% endif %}" href="{% url 'reportes:comparar_operadores' %}">Comparar operadores</a></li>
       <li class="nav-item"><a class="nav-link {% if vista == 'alertas:umbral' %}active fw-semibold{% endif %}" href="{% url 'alertas:umbral' %}">Umbral de alerta</a></li>
       {% endif %}
       {% if user.rol.nombre == 'Administrador' %}
-      <li class="nav-item"><a class="nav-link {% if 'usuario' in vista %}active fw-semibold{% endif %}" href="{% url 'lista_usuarios' %}">Usuarios</a></li>
+      <li class="nav-item"><a class="nav-link {% if 'usuario' in vista or vista == 'asignar_contrasena' %}active fw-semibold{% endif %}" href="{% url 'lista_usuarios' %}">Usuarios</a></li>
       <li class="nav-item"><a class="nav-link {% if vista|slice:':8' == 'recetas:' %}active fw-semibold{% endif %}" href="{% url 'recetas:lista' %}">Recetas</a></li>
-      <li class="nav-item"><a class="nav-link {% if vista|slice:':11' == 'produccion:' %}active fw-semibold{% endif %}" href="{% url 'produccion:lista' %}">Lotes</a></li>
+      <li class="nav-item"><a class="nav-link {% if vista|slice:':11' == 'produccion:' and 'turno' not in vista %}active fw-semibold{% endif %}" href="{% url 'produccion:lista' %}">Lotes</a></li>
       <li class="nav-item"><a class="nav-link {% if vista == 'auditoria:lista' %}active fw-semibold{% endif %}" href="{% url 'auditoria:lista' %}">Auditoría</a></li>
       {% endif %}
     </ul>

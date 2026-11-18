@@ -37,6 +37,17 @@
   {% include "inspecciones/_tabla_indicadores.html" with filas=por_receta columna="Receta" %}
 </div>
 
+<div class="card shadow-sm mb-4" id="por-operador">
+  <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span><strong>Por operador</strong> <span class="text-muted small">(operador a cargo del lote al capturar cada inspección)</span></span>
+    <span class="d-flex gap-2">
+      <a class="btn btn-outline-primary btn-sm" href="{% url 'reportes:comparar_operadores' %}{% if qs %}?{{ qs }}{% endif %}">Comparar operadores</a>
+      <a class="btn btn-outline-success btn-sm" href="{% url 'reportes:exportar_operadores_csv' %}{% if qs %}?{{ qs }}{% endif %}">Exportar CSV</a>
+    </span>
+  </div>
+  {% include "inspecciones/_tabla_operadores.html" with filas=por_operador %}
+</div>
+
 <div class="card shadow-sm mb-4">
   <div class="card-header bg-white"><strong>Por turno</strong> <span class="text-muted small">(según la hora de captura)</span></div>
   {% include "inspecciones/_tabla_indicadores.html" with filas=por_turno columna="Turno" %}

@@ -1,0 +1,104 @@
+{% extends "layout/app.html" %}
+
+{% block titulo %}Turnos de operador · Aceros AZA{% endblock %}
+
+{% block pagina %}
+  <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-1">
+    <h1 class="h3 mb-0">Turnos de operador</h1>
+    <a class="btn btn-outline-primary btn-sm" href="{% url 'produccion:turno_retroactivo' %}">Registrar turno pasado</a>
+  </div>
+  <p class="text-muted">Quién está a cargo de cada lote. Cada inspección queda a nombre del operador a cargo del lote
+    en el momento de la captura; cerrar o corregir un turno después no cambia a quién se atribuyó.</p>
+
+  <section class="card shadow-sm mb-4" aria-labelledby="titulo-abiertos">
+    <div class="card-header bg-white"><h2 id="titulo-abiertos" class="h6 mb-0">Lotes abiertos</h2></div>
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead class="table-light">
+          <tr><th scope="col">Lote</th><th scope="col">Operador a cargo</th><th scope="col">Desde</th><th scope="col">Acciones</th></tr>
+        </thead>
+        <tbody>
+          {% for fila in abiertos %}
+            <tr>
+              <th scope="row" class="fw-semibold">{{ fila.lote.codigo }} <span class="small text-muted fw-normal">· {{ fila.lote.receta.codigo }}</span></th>
+              {% if fila.asignacion %}
+                <td>{{ fila.asignacion.operador.nombre_completo }}
+                  {% if fila.larga %}<span class="badge text-bg-warning">Más de {{ horas_turno_largo }} h: ¿se olvidó de entregar?</span>{% endif %}</td>
+                <td class="small text-nowrap">{{ fila.asignacion.inicio|date:"d-m-Y H:i" }}</td>
+              {% else %}
+                <td><span class="badge text-bg-secondary">Sin operador a cargo</span></td>
+                <td>—</td>
+              {% endif %}
+              <td>
+                <div class="d-flex flex-wrap gap-2">
+                  <form method="post" action="{% url 'produccion:asignar_turno' fila.lote.pk %}" class="d-flex gap-1"
+                        data-confirmar="{% if fila.asignacion %}¿Dejar a otro operador a cargo del lote {{ fila.lote.codigo }}? El turno de {{ fila.asignacion.operador.nombre_completo }} se cerrará como relevo.{% else %}¿Dejar al operador elegido a cargo del lote {{ fila.lote.codigo }} desde ahora?{% endif %}"
+                        data-confirmar-boton="Asignar">
+                    {% csrf_token %}
+                    <label class="visually-hidden" for="operador-{{ fila.lote.pk }}">Operador para {{ fila.lote.codigo }}</label>
+                    <select name="operador" id="operador-{{ fila.lote.pk }}" class="form-select form-select-sm" required>
+                      <option value="">Selecciona un operador</option>
+                      {% for operador in operadores %}<option value="{{ operador.pk }}">{{ operador.nombre_completo }}</option>{% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-outline-primary btn-sm text-nowrap">{% if fila.asignacion %}Relevar{% else %}Asignar{% endif %}</button>
+                  </form>
+                  {% if fila.asignacion %}
+                    <form method="post" action="{% url 'produccion:entregar_turno' fila.asignacion.pk %}"
+                          data-confirmar="¿Cerrar el turno de {{ fila.asignacion.operador.nombre_completo }} en el lote {{ fila.lote.codigo }}? Desde ahora sus inspecciones quedarán sin operador hasta que alguien tome el lote."
+                          data-confirmar-boton="Cerrar turno" data-confirmar-peligro>
+                      {% csrf_token %}
+                      <input type="hidden" name="next" value="{% url 'produccion:turnos' %}">
+                      <button type="submit" class="btn btn-outline-danger btn-sm text-nowrap">Cerrar turno</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-4">No hay lotes abiertos.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="titulo-historial">
+    <h2 id="titulo-historial" class="h5">Historial de turnos</h2>
+    <form method="get" class="card card-body mb-3" novalidate>
+      {% if filtro.non_field_errors %}<div class="alert alert-danger" role="alert">{{ filtro.non_field_errors|join:" " }}</div>{% endif %}
+      <div class="row g-2 align-items-end">
+        {% for campo in filtro %}
+          <div class="col-12 col-md">
+            <label for="{{ campo.id_for_label }}" class="form-label small mb-1">{{ campo.label }}</label>
+            {{ campo }}
+          </div>
+        {% endfor %}
+        <div class="col-12 col-md-auto d-flex gap-2">
+          <a class="btn btn-outline-secondary" href="{% url 'produccion:turnos' %}">Limpiar</a>
+          <button type="submit" class="btn btn-success">Buscar</button>
+        </div>
+      </div>
+    </form>
+
+    <div class="table-responsive">
+      <table class="table table-sm table-striped align-middle bg-white">
+        <caption>{{ pagina.paginator.count }} turno(s).</caption>
+        <thead class="table-success">
+          <tr><th scope="col">Lote</th><th scope="col">Operador</th><th scope="col">Turno de planta</th><th scope="col">Inicio</th><th scope="col">Término</th><th scope="col">Motivo de término</th><th scope="col" class="text-end">Inspecciones</th></tr>
+        </thead>
+        <tbody>
+          {% for turno in pagina %}
+            <tr>
+              <td class="fw-semibold"><a href="{% url 'reportes:trazabilidad_lote' turno.lote.pk %}">{{ turno.lote.codigo }}</a></td>
+              {% include "produccion/_fila_turno.html" %}
+              <td class="text-end"><a href="{% url 'monitoreo:historial' %}?operador={{ turno.operador.pk }}&lote={{ turno.lote.pk }}">{{ turno.cantidad_inspecciones }}</a></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="7" class="text-center text-muted py-4">No hay turnos que coincidan con la búsqueda.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "layout/_paginacion.html" %}
+  </section>
+{% endblock %}

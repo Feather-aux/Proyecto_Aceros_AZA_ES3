@@ -65,8 +65,8 @@ def solicitar_recuperacion(email, construir_enlace, ahora=None):
 def enviar_enlace(usuario, construir_enlace, plantilla, asunto, ahora=None):
     """Crea un token y envía por correo el enlace para definir la contraseña.
 
-    Lo usan la recuperación (CU-02) y la creación de cuentas por el Administrador
-    (CU-11): en ambos casos la persona define su propia contraseña con el mismo enlace.
+    Lo usa la recuperación (CU-02). Desde SC-01 la creación de cuentas ya no envía enlace:
+    el Administrador define la contraseña inicial.
     """
     token = crear_token(usuario, ahora)
     contexto = {"usuario": usuario, "enlace": construir_enlace(token), "horas": HORAS_VIGENCIA}
@@ -112,7 +112,8 @@ def restablecer_contrasena(registro, nueva, ahora=None, request=None):
         # Quien demuestra que controla su correo recupera el acceso: se levanta el bloqueo.
         usuario.intentos_fallidos = 0
         usuario.bloqueado_hasta = None
-        usuario.save(update_fields=["password", "intentos_fallidos", "bloqueado_hasta"])
+        usuario.debe_cambiar_contrasena = False  # la definió la propia persona (SC-01)
+        usuario.save(update_fields=["password", "intentos_fallidos", "bloqueado_hasta", "debe_cambiar_contrasena"])
         registrar(
             usuario, AccionAuditoria.MODIFICACION, "usuario", usuario.pk,
             antes={"contraseña": "(anterior)"},

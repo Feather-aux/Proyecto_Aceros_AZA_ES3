@@ -6,7 +6,8 @@ y gestion.py).
 """
 
 from django import forms
-from django.contrib.auth.forms import SetPasswordForm
+from django.contrib.auth import password_validation
+from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.db import models
 
 from .models import EstadoUsuario, Rol, Usuario
@@ -72,6 +73,29 @@ class FormularioNuevaContrasena(SetPasswordForm):
             campo.widget.attrs["class"] = "form-control"
 
 
+class FormularioCambiarMiContrasena(PasswordChangeForm):
+    """SC-01: la persona cambia su propia contraseña. Pide la actual, como exige cualquier cambio propio.
+
+    Hereda de PasswordChangeForm de Django: revisa la contraseña actual, que las dos nuevas coincidan
+    y la política de ES2 §6.1. Aquí se agrega que la nueva sea distinta de la actual.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["old_password"].label = "Contraseña actual"
+        self.fields["new_password1"].label = "Nueva contraseña"
+        self.fields["new_password2"].label = "Repite la nueva contraseña"
+        for campo in self.fields.values():
+            campo.widget.attrs["class"] = "form-control"
+
+    def clean(self):
+        datos = super().clean()
+        actual, nueva = datos.get("old_password"), datos.get("new_password1")
+        if actual and nueva and actual == nueva:
+            self.add_error("new_password1", "La nueva contraseña debe ser distinta de la actual.")
+        return datos
+
+
 # ---------- Gestión de usuarios (CU-11) ----------
 
 def _campo_rol():
@@ -88,8 +112,39 @@ def _campo_nombre():
     )
 
 
-class FormularioNuevoUsuario(forms.Form):
-    """CU-11: el Administrador registra una cuenta. La contraseña la define la persona."""
+def _campo_contrasena(etiqueta, ayuda=""):
+    return forms.CharField(
+        label=etiqueta, strip=False, help_text=ayuda,
+        # new-password: el navegador no autocompleta la clave del Administrador en la cuenta de otra persona.
+        widget=forms.PasswordInput(attrs={"class": "form-control", "autocomplete": "new-password"}),
+    )
+
+
+class ContrasenaAsignadaMixin:
+    """Dos campos de contraseña que deben coincidir y cumplir la política de ES2 §6.1 (SC-01).
+
+    La política se valida contra la cuenta de destino (`usuario_para_validar()`): así el validador de
+    similitud rechaza una clave parecida al nombre o al correo de ESA persona, no del Administrador.
+    """
+
+    def usuario_para_validar(self):
+        raise NotImplementedError
+
+    def clean(self):
+        datos = super().clean()
+        clave, repeticion = datos.get("password1"), datos.get("password2")
+        if clave and repeticion and clave != repeticion:
+            self.add_error("password2", "Las contraseñas no coinciden.")
+        elif clave:
+            try:
+                password_validation.validate_password(clave, self.usuario_para_validar())
+            except forms.ValidationError as error:
+                self.add_error("password1", error)
+        return datos
+
+
+class FormularioNuevoUsuario(ContrasenaAsignadaMixin, forms.Form):
+    """CU-11 (modificado por SC-01): el Administrador registra la cuenta y su contraseña inicial."""
 
     nombre_completo = _campo_nombre()
     email = forms.EmailField(
@@ -97,6 +152,8 @@ class FormularioNuevoUsuario(forms.Form):
         widget=forms.EmailInput(attrs={"class": "form-control", "autocomplete": "off"}),
     )
     rol = _campo_rol()
+    password1 = _campo_contrasena("Contraseña inicial", password_validation.password_validators_help_text_html())
+    password2 = _campo_contrasena("Repite la contraseña")
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
@@ -104,6 +161,25 @@ class FormularioNuevoUsuario(forms.Form):
         if Usuario.objects.filter(email=email).exists():
             raise forms.ValidationError("Ya existe una cuenta con este correo.")
         return email
+
+    def usuario_para_validar(self):
+        # La cuenta todavía no existe: basta un objeto en memoria con su nombre y correo.
+        return Usuario(email=self.cleaned_data.get("email", ""),
+                       nombre_completo=self.cleaned_data.get("nombre_completo", ""))
+
+
+class FormularioAsignarContrasena(ContrasenaAsignadaMixin, forms.Form):
+    """SC-01: el Administrador cambia directamente la contraseña de una cuenta."""
+
+    password1 = _campo_contrasena("Nueva contraseña", password_validation.password_validators_help_text_html())
+    password2 = _campo_contrasena("Repite la nueva contraseña")
+
+    def __init__(self, usuario, *args, **kwargs):
+        self.usuario = usuario
+        super().__init__(*args, **kwargs)
+
+    def usuario_para_validar(self):
+        return self.usuario
 
 
 class FormularioEditarUsuario(forms.Form):

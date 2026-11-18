@@ -108,10 +108,14 @@ def test_crear_un_lote(cliente_admin, admin):
     assert (lote.codigo, lote.receta, lote.usuario, lote.abierto) == ("L-2026-001", receta, operador, True)
     assert lote.turno == Turno.de_la_hora(lote.fecha_inicio)
 
-    apertura = lote.eventos.get()
-    assert (apertura.tipo.nombre, apertura.usuario) == (TipoEventoLote.APERTURA, admin)
+    apertura = lote.eventos.get(tipo__nombre=TipoEventoLote.APERTURA)
+    assert apertura.usuario == admin
+    # SC-01: el operador elegido queda a cargo desde la apertura (abre su turno).
+    turno = lote.asignaciones.get()
+    assert (turno.operador, turno.inicio, turno.fin, turno.abierta_por) == (operador, lote.fecha_inicio, None, admin)
+    assert lote.eventos.filter(tipo__nombre=TipoEventoLote.INICIO_TURNO).count() == 1
 
-    evento = auditoria(AccionAuditoria.CREACION).get()
+    evento = auditoria(AccionAuditoria.CREACION).get(entidad="lote")
     assert evento.usuario == admin
     assert evento.entidad_id == lote.pk
     assert evento.valor_nuevo["receta"] == str(receta)

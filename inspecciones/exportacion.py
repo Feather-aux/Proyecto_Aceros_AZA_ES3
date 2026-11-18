@@ -22,7 +22,9 @@ MAX_FILAS_PDF = 1000  # un PDF de miles de filas no se puede leer; para todo el 
 ENCABEZADOS = [
     "Fecha y hora", "Lote", "Batch", "Identificador", "Receta", "Ángulo (°)",
     "Límite mínimo (°)", "Límite máximo (°)", "Umbral de alerta (°)", "Estado", "Alerta",
+    "Operador a cargo",  # SC-01
 ]
+SIN_OPERADOR = "Sin operador asignado"
 _PELIGROSOS = ("=", "+", "-", "@", "\t", "\r")  # Excel los interpreta como fórmula
 
 
@@ -52,6 +54,7 @@ def fila_de(inspeccion):
         _grados(inspeccion.umbral_aplicado),
         inspeccion.estado.nombre,
         alerta.severidad.nombre if alerta else "",
+        neutralizar(inspeccion.operador.nombre_completo) if inspeccion.operador_id else SIN_OPERADOR,
     ]
 
 
@@ -115,12 +118,13 @@ def generar_pdf(inspecciones, *, resumen, filtros, usuario, ahora=None):
     ]))
     historia += [tabla_resumen, Spacer(1, 0.4 * cm)]
 
-    encabezados = ["Fecha y hora", "Lote", "Batch", "Receta", "Ángulo", "Límites", "Estado", "Alerta"]
+    encabezados = ["Fecha y hora", "Lote", "Batch", "Receta", "Ángulo", "Límites", "Estado", "Alerta", "Operador"]
     datos = [encabezados]
     for inspeccion in inspecciones[:MAX_FILAS_PDF]:
         fila = fila_de(inspeccion)
         limites = "—" if not fila[6] else f"{fila[6]} – {fila[7]}"
-        datos.append([fila[0], fila[1], fila[2], fila[4], formato_grados_pdf(fila[5]), limites, fila[9], fila[10]])
+        datos.append([fila[0], fila[1], fila[2], fila[4], formato_grados_pdf(fila[5]), limites, fila[9], fila[10],
+                      fila[11]])
     incluidas = len(datos) - 1
     if incluidas == 0:
         historia.append(Paragraph("No hay inspecciones que coincidan con los filtros.", estilos["Normal"]))
@@ -157,3 +161,40 @@ def generar_pdf(inspecciones, *, resumen, filtros, usuario, ahora=None):
 def formato_grados_pdf(texto):
     """'183,40' -> '183,40°' (la columna del PDF lleva la unidad en cada celda)."""
     return f"{texto}°" if texto else ""
+
+
+ENCABEZADOS_OPERADORES = [
+    "Operador", "Inspecciones", "Aprobadas", "Rechazadas", "Sin receta", "Tasa de aprobación (%)",
+    "Rango probable mínimo (%)", "Rango probable máximo (%)", "Tasa esperada según sus recetas (%)",
+    "Diferencia (puntos)", "Muestra suficiente", "Alertas", "Mediana de respuesta a alertas (min)",
+]
+
+
+def _numero(valor):
+    """Decimal('66.7') -> '66,7'; None -> '' (coma decimal, como el CSV del historial)."""
+    return "" if valor is None else f"{valor}".replace(".", ",")
+
+
+def escribir_csv_operadores(destino, filas, *, desde=None, hasta=None):
+    """CSV de indicadores por operador (SC-01, RF-26). `filas` viene de IndicadorService.por_operador().
+
+    La primera línea indica el período, para que el archivo se entienda solo. Devuelve las filas escritas.
+    """
+    destino.write("\ufeff")
+    escritor = csv.writer(destino, delimiter=";", lineterminator="\r\n")
+    periodo = f"Período: {desde:%d-%m-%Y} a {hasta:%d-%m-%Y}" if desde and hasta else (
+        f"Período: desde {desde:%d-%m-%Y}" if desde else (f"Período: hasta {hasta:%d-%m-%Y}" if hasta else
+                                                         "Período: todo el historial"))
+    escritor.writerow([periodo])
+    escritor.writerow(ENCABEZADOS_OPERADORES)
+    for fila in filas:
+        rango = fila["rango"] or (None, None)
+        es_operador = fila["operador_id"] is not None
+        escritor.writerow([
+            neutralizar(fila["nombre"]), fila["total"], fila["aprobadas"], fila["rechazadas"], fila["sin_receta"],
+            _numero(fila["tasa"]), _numero(rango[0]), _numero(rango[1]),
+            _numero(fila["esperada"]) if es_operador else "", _numero(fila["diferencia"]) if es_operador else "",
+            ("Sí" if fila["suficiente"] else "No") if es_operador else "",
+            fila["alertas"], _numero(fila["respuesta_min"]),
+        ])
+    return len(filas)

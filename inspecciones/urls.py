@@ -16,4 +16,7 @@ urlpatterns = [
     path("exportar/pdf/", views.exportar_pdf, name="exportar_pdf"),
     path("indicadores/", views.indicadores, name="indicadores"),
     path("comparar/", views.comparar, name="comparar"),
+    # SC-01: indicadores por operador
+    path("comparar-operadores/", views.comparar_operadores, name="comparar_operadores"),
+    path("operadores/exportar/csv/", views.exportar_operadores_csv, name="exportar_operadores_csv"),
 ]

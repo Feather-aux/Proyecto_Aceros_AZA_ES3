@@ -6,7 +6,7 @@ y responden. Las reglas viven en el servicio y en la base de datos.
 
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import Count
+from django.db.models import Count, OuterRef, Subquery
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -14,7 +14,7 @@ from usuarios.permisos import SOLO_ADMINISTRADOR, rol_requerido
 
 from . import gestion
 from .forms import FiltroLotes, FormularioNuevoLote
-from .models import Lote
+from .models import AsignacionTurno, Lote
 
 LOTES_POR_PAGINA = 25
 LOTES_LISTA_URL = "produccion:lista"
@@ -25,8 +25,12 @@ LOTE_DETALLE_URL = "produccion:detalle"
 def lista(request):
     """Listado con búsqueda, filtros, cantidad de batches y paginación."""
     filtro = FiltroLotes(request.GET or None)
+    # SC-01: quién está a cargo AHORA lo dice el turno abierto del lote (cambia con cada relevo),
+    # no lote.usuario, que es solo el operador asignado al abrirlo. Subquery = una sola consulta.
+    a_cargo = AsignacionTurno.objects.filter(lote=OuterRef("pk"), fin__isnull=True) \
+                                     .values("operador__nombre_completo")[:1]
     # Con annotate (GROUP BY) el ordering de Meta se ignora: el orden se pide explícito.
-    lotes = Lote.objects.select_related("usuario").annotate(cantidad_batches=Count("batches")) \
+    lotes = Lote.objects.annotate(cantidad_batches=Count("batches"), operador_actual=Subquery(a_cargo)) \
                         .order_by("-fecha_inicio", "-id")
     if filtro.is_valid():
         lotes = filtro.filtrar(lotes)
@@ -59,6 +63,7 @@ def detalle(request, pk):
         "lote": lote,
         "cantidad_batches": lote.batches.count(),
         "eventos": lote.eventos.select_related("tipo", "usuario"),
+        "turnos": lote.asignaciones.order_by("inicio", "id"),  # SC-01: quién estuvo a cargo y cuándo
     }
     return render(request, "produccion/detalle.html", contexto)
 

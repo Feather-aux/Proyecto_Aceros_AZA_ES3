@@ -35,8 +35,13 @@
     texto("lote", d.lote);
     texto("batch", d.batch);
     texto("receta", d.receta);
+    texto("operador", d.operador);
     texto("limites", d.limites);
-    campo("detalle").setAttribute("href", d.url_detalle);
+    // D-16: sin url_detalle (inspección de otro operador), el enlace se oculta.
+    campo("detalle").hidden = !d.url_detalle;
+    if (d.url_detalle) {
+      campo("detalle").setAttribute("href", d.url_detalle);
+    }
     if (d.alerta) {
       banner.className = "alert alert-" + d.alerta.clase;
       texto("alerta_titulo", d.alerta.titulo + ". ");

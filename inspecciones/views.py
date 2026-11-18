@@ -1,6 +1,7 @@
 """Vistas de trazabilidad de lote, exportación e indicadores (módulos 11 y 12).
 
-Cubre CU-06 a CU-09 · RF-15 a RF-18. Todas son solo para Supervisor y Administrador:
+Cubre CU-06 a CU-09 · RF-15 a RF-18 · SC-01 (RF-24 a RF-26, por operador). Todas son solo para Supervisor
+y Administrador:
 el Operador solo ve su turno en el historial (CU-05) y estas pantallas muestran toda la planta.
 Las vistas son delgadas: consultan en consultas.py y exportan con exportacion.py.
 """
@@ -16,6 +17,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
+from auditoria.servicios import AccionAuditoria, registrar
 from monitoreo import selectores
 from monitoreo.forms import FiltroHistorialForm
 from monitoreo.turnos import turno_actual
@@ -25,11 +27,12 @@ from .consultas import (
     LIMITE_LOTES,
     MOSTRAR_OPCIONES,
     MOSTRAR_TODO,
+    MUESTRA_MINIMA,
     IndicadorService,
     TrazabilidadService,
 )
-from .exportacion import escribir_csv, generar_pdf
-from .forms import CompararForm, PeriodoForm
+from .exportacion import escribir_csv, escribir_csv_operadores, generar_pdf
+from .forms import CompararForm, CompararOperadoresForm, PeriodoForm
 
 logger = logging.getLogger("inspecciones.exportaciones")
 
@@ -64,6 +67,7 @@ def trazabilidad(request, pk=None):
         contexto.update({
             "mostrar": mostrar,
             "resumen": TrazabilidadService.resumen(lote),
+            "turnos": lote.asignaciones.order_by("inicio", "id"),  # SC-01: quién estuvo a cargo y cuándo
             "pagina": pagina,
             "entradas": pagina.object_list,
             "total": pagina.paginator.count,
@@ -93,7 +97,7 @@ def _historial_filtrado(request):
         nombre_turno, inicio, fin = turno_actual()
         rango = (inicio, fin)
     consulta = selectores.historial(
-        rango=rango, **{k: datos.get(k) for k in ("desde", "hasta", "lote", "receta", "estado")}
+        rango=rango, **{k: datos.get(k) for k in ("desde", "hasta", "lote", "receta", "estado", "operador")}
     )
     textos = []
     if datos.get("desde"):
@@ -103,6 +107,8 @@ def _historial_filtrado(request):
     for clave, etiqueta in (("lote", "Lote"), ("receta", "Receta"), ("estado", "Estado")):
         if datos.get(clave):
             textos.append(f"{etiqueta}: {datos[clave]}")
+    if datos.get("operador"):
+        textos.append(f"Operador: {datos['operador'].nombre_completo}")
     if rango:
         textos.append(f"Solo el turno actual ({nombre_turno})")
     return consulta, textos, formulario
@@ -114,17 +120,18 @@ def _filtros_invalidos(request):
     return redirect(f"{reverse('monitoreo:historial')}?{request.GET.urlencode()}")
 
 
-def _registrar_exportacion(request, formato, filas, filtros):
-    """Deja constancia en el log del servidor de quién exportó qué.
+def _registrar_exportacion(request, formato, filas, filtros, entidad="inspeccion"):
+    """Deja constancia de quién exportó qué: en el log del servidor y en la bitácora de auditoría.
 
-    No va a la bitácora de auditoría (RF-20) porque esa tabla solo admite las acciones que define
-    su dueño (Gustavo); si el equipo quiere la acción «Exportación», se agrega allí y esta es la
-    única línea que cambia.
+    SC-01: la acción «Exportación» (auditoria 0005) deja el registro inmutable de RF-20, que importa
+    sobre todo en los indicadores por operador, que son datos personales de trabajadores.
     """
     logger.info(
         "Exportación %s por %s (%s): %s filas; filtros: %s",
         formato, request.user.email, request.user.rol.nombre, filas, "; ".join(filtros) or "ninguno",
     )
+    registrar(request.user, AccionAuditoria.EXPORTACION, entidad,
+              despues={"formato": formato, "filas": filas, "filtros": filtros}, request=request)
 
 
 def _nombre_archivo(extension):
@@ -179,9 +186,55 @@ def indicadores(request):
         "por_receta": IndicadorService.por_receta(desde, hasta),
         "por_lote": IndicadorService.por_lote(desde, hasta),
         "por_turno": IndicadorService.por_turno(desde, hasta),
+        "por_operador": IndicadorService.por_operador(desde, hasta),  # SC-01
+        "muestra_minima": MUESTRA_MINIMA,
+        "qs": request.GET.urlencode(),
         "hay_datos": True,
     })
     return render(request, "inspecciones/indicadores.html", contexto)
+
+
+@rol_requerido(*SUPERVISION)
+@require_GET
+@never_cache
+def exportar_operadores_csv(request):
+    """SC-01 (RF-26): CSV de indicadores por operador del período. Queda en la auditoría."""
+    formulario = PeriodoForm(request.GET or None)
+    if formulario.is_bound and not formulario.is_valid():
+        messages.error(request, "No se pudo exportar: revisa las fechas del período.")
+        return redirect(f"{reverse('reportes:indicadores')}?{request.GET.urlencode()}")
+    desde = formulario.cleaned_data.get("desde") if formulario.is_bound else None
+    hasta = formulario.cleaned_data.get("hasta") if formulario.is_bound else None
+    filas = IndicadorService.por_operador(desde, hasta)
+    respuesta = HttpResponse(content_type="text/csv; charset=utf-8")
+    nombre = f"indicadores_por_operador_{timezone.localtime():%Y%m%d_%H%M}.csv"
+    respuesta["Content-Disposition"] = f'attachment; filename="{nombre}"'
+    escritas = escribir_csv_operadores(respuesta, filas, desde=desde, hasta=hasta)
+    filtros = [texto for texto in (desde and f"Desde: {desde:%d-%m-%Y}", hasta and f"Hasta: {hasta:%d-%m-%Y}") if texto]
+    _registrar_exportacion(request, "CSV indicadores por operador", escritas, filtros, entidad="operador")
+    return respuesta
+
+
+@rol_requerido(*SUPERVISION)
+def comparar_operadores(request):
+    """SC-01 (RF-25): compara la tasa de 2 a 8 operadores contra lo esperado según sus recetas."""
+    formulario = CompararOperadoresForm(request.GET or None)
+    contexto = {"formulario": formulario, "muestra_minima": MUESTRA_MINIMA}
+    if formulario.is_bound and formulario.is_valid():
+        datos = formulario.cleaned_data
+        filas = IndicadorService.por_operador(datos["desde"], datos["hasta"], operadores=datos["operadores"])
+        contexto.update({
+            "filas": filas,
+            "grafico": {  # lo lee static/js/comparar_operadores.js con json_script
+                "etiquetas": [f["nombre"] for f in filas],
+                "tasas": [None if f["tasa"] is None else float(f["tasa"]) for f in filas],
+                "esperadas": [None if f["esperada"] is None else float(f["esperada"]) for f in filas],
+                "minimos": [None if f["rango"] is None else float(f["rango"][0]) for f in filas],
+                "maximos": [None if f["rango"] is None else float(f["rango"][1]) for f in filas],
+                "suficientes": [f["suficiente"] for f in filas],
+            },
+        })
+    return render(request, "inspecciones/comparar_operadores.html", contexto)
 
 
 @rol_requerido(*SUPERVISION)

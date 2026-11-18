@@ -8,28 +8,23 @@
   <h1 class="h3">{% if usuario_editado %}Editar usuario{% else %}Nuevo usuario{% endif %}</h1>
 
   {% if usuario_editado %}
-    <p class="text-muted">Correo: <strong>{{ usuario_editado.email }}</strong>. El correo no se puede cambiar: es la identidad con que se inicia sesión.</p>
+    <p class="text-muted">Correo: <strong>{{ usuario_editado.email }}</strong>. El correo no se puede cambiar: es la identidad con que se inicia sesión.
+      Para cambiar la contraseña usa <a href="{% url 'asignar_contrasena' usuario_editado.pk %}">Cambiar contraseña</a>.</p>
   {% else %}
-    <p class="text-muted">La persona recibirá un correo con un enlace para crear su propia contraseña. Nadie más la conocerá.</p>
+    <p class="text-muted">Defines la contraseña inicial de la cuenta. Entrégala a la persona por un canal seguro (no por el mismo correo);
+      si la olvida, puede recuperarla con su correo o puedes asignarle otra.</p>
   {% endif %}
 
   {% if formulario.non_field_errors %}
     <div class="alert alert-danger" role="alert">{{ formulario.non_field_errors|join:" " }}</div>
   {% endif %}
 
-  <form method="post" novalidate class="card card-body">
+  <form method="post" novalidate class="card card-body"
+        {% if usuario_editado %}data-confirmar="¿Guardar los cambios de la cuenta {{ usuario_editado.email }}? Si cambias el rol, cambian sus permisos desde su próxima acción." data-confirmar-boton="Guardar cambios"{% endif %}>
     {% csrf_token %}
-    {% for campo in formulario %}
-      <div class="mb-3">
-        <label for="{{ campo.id_for_label }}" class="form-label">{{ campo.label }}</label>
-        {{ campo }}
-        {% if campo.errors %}
-          <div id="{{ campo.auto_id }}_error" class="text-danger small">{{ campo.errors|join:" " }}</div>
-        {% endif %}
-      </div>
-    {% endfor %}
+    {% include "usuarios/gestion/_campos.html" %}
     <div class="d-flex gap-2">
-      <button type="submit" class="btn btn-success">{% if usuario_editado %}Guardar cambios{% else %}Crear y enviar enlace{% endif %}</button>
+      <button type="submit" class="btn btn-success">{% if usuario_editado %}Guardar cambios{% else %}Crear cuenta{% endif %}</button>
       <a class="btn btn-outline-secondary" href="{% url 'lista_usuarios' %}">Cancelar</a>
     </div>
   </form>

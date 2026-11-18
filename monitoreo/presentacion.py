@@ -15,6 +15,7 @@ from alertas.reglas import (
 )
 
 CLASE_ESTADO = {APROBADO: "success", RECHAZADO: "danger", SIN_RECETA: "secondary"}
+SIN_OPERADOR = "Sin operador asignado"
 
 
 def resumen(inspeccion, alerta=None):
@@ -44,6 +45,8 @@ def resumen(inspeccion, alerta=None):
             else "—"
         ),
         "umbral": formato_grados(inspeccion.umbral_aplicado) if inspeccion.umbral_aplicado is not None else "—",
+        # SC-01: operador a cargo del lote al capturarse (copia guardada en la ingesta).
+        "operador": inspeccion.operador.nombre_completo if inspeccion.operador_id else SIN_OPERADOR,
         "alerta": None,
     }
     if alerta is not None:
