@@ -30,6 +30,8 @@ TOKEN = "token"      # solo el sistema de captura, con su token de ingesta (CU-1
 
 # nombre de la ruta: (método, quién la usa, objeto de la URL o None)
 MATRIZ = {
+    # Salud de la aplicación (Health check de Azure, M0)
+    "salud": ("GET", PUBLICA, None),
     # Acceso (CU-01, CU-02)
     "login": ("GET", PUBLICA, None),
     "logout": ("POST", PUBLICA, None),

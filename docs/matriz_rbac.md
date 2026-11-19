@@ -6,6 +6,7 @@ Quién puede usar cada parte del sistema. Completa la matriz de ES2 §6.2 (que n
 
 | Operación | Rutas | Operador | Supervisor | Administrador | Sistema de captura |
 |---|---|---|---|---|---|
+| Salud de la aplicación (Health check de Azure) | `salud` | Pública: sin sesión, sin datos | Pública | Pública | Pública |
 | Iniciar sesión / recuperar contraseña (CU-01, CU-02) | `login`, `logout`, `recuperar`, `recuperacion_enviada`, `restablecer` | Sí | Sí | Sí | No (usa token) |
 | Inicio y cambiar mi contraseña | `inicio`, `cambiar_mi_contrasena` | Sí | Sí | Sí | No |
 | Ver resultado en curso (CU-03) | `monitoreo:en_curso`, `monitoreo:ultimo_json` | Sí | Sí | Sí | No |
