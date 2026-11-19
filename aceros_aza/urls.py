@@ -16,7 +16,10 @@ Including another URLconf
 """
 from django.urls import include, path
 
+from .salud import salud
+
 urlpatterns = [
+    path("salud/", salud, name="salud"),
     path("", include("usuarios.urls")),
     path("auditoria/", include("auditoria.urls")),
     path("recetas/", include("recetas.urls")),
