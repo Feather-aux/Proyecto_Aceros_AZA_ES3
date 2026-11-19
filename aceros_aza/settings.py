@@ -21,7 +21,9 @@ TEMPLATES_DIR = os.path.join(BASE_DIR, 'templates')
 
 # Lee el archivo .env (si existe) y lo copia a las variables de entorno.
 # No pisa variables que ya vengan del sistema (así en Azure mandan las de Azure).
-load_dotenv(BASE_DIR / ".env")
+# ARCHIVO_ENV permite usar otro archivo solo en una ventana, sin tocar el .env:
+#   $env:ARCHIVO_ENV = ".env.nube"   (PowerShell) -> esta ventana trabaja con la base de Azure.
+load_dotenv(BASE_DIR / os.environ.get("ARCHIVO_ENV", ".env"))
 
 
 # Quick-start development settings - unsuitable for production
@@ -100,6 +102,12 @@ DATABASES = {
         "PASSWORD": os.environ["DB_PASSWORD"],
         "HOST": os.environ.get("DB_HOST", "localhost"),
         "PORT": os.environ.get("DB_PORT", "5432"),
+        # require en Azure: la conexión va cifrada o no se abre. prefer (local): cifra si el servidor puede.
+        "OPTIONS": {"sslmode": os.environ.get("DB_SSLMODE", "prefer")},
+        # Segundos que se reutiliza una conexión. Con la base en la nube, abrir una por página
+        # (con su cifrado) cuesta varias idas y vueltas por internet. 0 = una por petición.
+        "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "0")),
+        "CONN_HEALTH_CHECKS": True,  # antes de reutilizarla, comprueba que siga viva
     }
 }
 
