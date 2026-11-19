@@ -19,7 +19,7 @@ el bloque «ancho»: style="max-width: 36rem;" (limita el contenido, no el pie).
     <div class="aza-cuenta">
       <span class="aza-avatar" aria-hidden="true">{% for parte in user.nombre_completo.split|slice:":2" %}{{ parte|first|upper }}{% endfor %}</span>
       <span class="aza-cuenta-nombre">{{ user.nombre_completo }}<small>{{ user.rol.nombre }}</small></span>
-        <a class="btn btn-outline-secondary btn-sm" href="{% url 'cambiar_mi_contrasena' %}">{% include "layout/_icono.html" with d="M7 11V8a5 5 0 0 1 10 0v3 M5 11h14v10H5z M12 15v2" %}Contraseña</a>
+      <a class="btn btn-outline-secondary btn-sm" href="{% url 'cambiar_mi_contrasena' %}">{% include "layout/_icono.html" with d="M7 11V8a5 5 0 0 1 10 0v3 M5 11h14v10H5z M12 15v2" %}Contraseña</a>
       <form method="post" action="{% url 'logout' %}" class="mb-0">
         {% csrf_token %}
         <button type="submit" class="btn btn-outline-secondary btn-sm">{% include "layout/_icono.html" with d="M9 5H4v14h5 M10 12h11 M16 7l5 5-5 5" %}Cerrar sesión</button>
