@@ -22,8 +22,10 @@ TEMPLATES_DIR = os.path.join(BASE_DIR, 'templates')
 # Lee el archivo .env (si existe) y lo copia a las variables de entorno.
 # No pisa variables que ya vengan del sistema (así en Azure mandan las de Azure).
 # ARCHIVO_ENV permite usar otro archivo solo en una ventana, sin tocar el .env:
-#   $env:ARCHIVO_ENV = ".env.nube"   (PowerShell) -> esta ventana trabaja con la base de Azure.
-load_dotenv(BASE_DIR / os.environ.get("ARCHIVO_ENV", ".env"))
+# $env:ARCHIVO_ENV = ".env.nube"   (PowerShell) -> esta ventana trabaja con la base de Azure.
+# Si se elige un archivo a propósito, sus valores mandan (override): la terminal de VS Code
+# ya trae cargado el .env (python.terminal.useEnvFile) y, sin esto, sus DB_* ganarían.
+load_dotenv(BASE_DIR / os.environ.get("ARCHIVO_ENV", ".env"), override="ARCHIVO_ENV" in os.environ)
 
 
 # Quick-start development settings - unsuitable for production

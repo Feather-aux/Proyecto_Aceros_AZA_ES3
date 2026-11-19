@@ -105,3 +105,15 @@ def test_en_desarrollo_los_correos_salen_en_la_consola(monkeypatch):
     monkeypatch.delenv("EMAIL_HOST", raising=False)
     correo = configuracion(monkeypatch)["MAILERS"]["default"]
     assert correo["BACKEND"] == "django.core.mail.backends.console.EmailBackend"
+
+
+def test_el_archivo_elegido_con_archivo_env_manda_sobre_lo_ya_cargado(monkeypatch, tmp_path):
+    """La terminal de VS Code ya trae las DB_* del .env; con ARCHIVO_ENV mandan las del archivo elegido."""
+    nube = tmp_path / ".env.nube"
+    nube.write_text("DB_HOST=aza-pg.postgres.database.azure.com\nDB_SSLMODE=require\n", encoding="utf-8")
+    # Lo que la terminal ya trae cargado. Pasarlo por monkeypatch también hace que, al terminar,
+    # se restauren los valores originales (load_dotenv escribe directo en os.environ).
+    ya_cargado = {"DB_HOST": "localhost", "DB_SSLMODE": "prefer"}
+    base = configuracion(monkeypatch, **ya_cargado, ARCHIVO_ENV=str(nube))["DATABASES"]["default"]
+    assert base["HOST"] == "aza-pg.postgres.database.azure.com"
+    assert base["OPTIONS"]["sslmode"] == "require"
