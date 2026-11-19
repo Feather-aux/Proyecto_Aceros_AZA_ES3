@@ -1,5 +1,6 @@
 """Fixtures y hooks compartidos por varios archivos de prueba."""
 
+import os
 import threading
 
 import pytest
@@ -7,6 +8,18 @@ import pytest
 # Hilos que abre el servidor de live_server para atender cada petición (socketserver.ThreadingMixIn).
 HILO_DE_PETICION = "(process_request_thread)"
 ESPERA_HILOS_S = 30
+
+
+def pytest_configure(config):
+    """Las pruebas usan siempre la base local: nunca la que eligió ARCHIVO_ENV (por ejemplo, la de Azure).
+
+    En una ventana con ARCHIVO_ENV, pytest crearía su base de prueba en ese servidor (lento, por internet)
+    y, como el archivo elegido manda sobre las variables, las pruebas que simulan otra configuración
+    (DEBUG=False, HTTPS=True) leerían los valores del archivo en vez de los suyos.
+    """
+    if "ARCHIVO_ENV" in os.environ:
+        pytest.exit(f"Esta ventana tiene ARCHIVO_ENV={os.environ['ARCHIVO_ENV']}: corre las pruebas en otra "
+                    "ventana, o primero ejecuta  Remove-Item Env:ARCHIVO_ENV", returncode=4)
 
 
 @pytest.hookimpl(tryfirst=True)
