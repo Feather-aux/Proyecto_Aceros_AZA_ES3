@@ -93,6 +93,14 @@ def test_en_produccion_los_correos_salen_por_smtp(monkeypatch):
     assert correo["OPTIONS"]["use_tls"]
 
 
+def test_la_base_en_la_nube_exige_conexion_cifrada(monkeypatch):
+    """ES2: en Azure la base solo acepta conexiones cifradas (TLS); Django también lo exige."""
+    base = configuracion(monkeypatch, DB_SSLMODE="require", DB_CONN_MAX_AGE="60")["DATABASES"]["default"]
+    assert base["OPTIONS"]["sslmode"] == "require"
+    assert base["CONN_MAX_AGE"] == 60
+    assert base["CONN_HEALTH_CHECKS"]
+
+
 def test_en_desarrollo_los_correos_salen_en_la_consola(monkeypatch):
     monkeypatch.delenv("EMAIL_HOST", raising=False)
     correo = configuracion(monkeypatch)["MAILERS"]["default"]
