@@ -184,6 +184,9 @@ CSRF_COOKIE_SECURE = not DEBUG
 # HTTPS=True solo en el servidor (Azure App Service). En desarrollo y en las pruebas no hay HTTPS.
 HTTPS = os.environ.get("HTTPS", "False") == "True"
 SECURE_SSL_REDIRECT = HTTPS  # una petición por http:// se redirige a https://
+# /salud/ no se redirige: el Health check de Azure no sigue redirecciones y las cuenta como falla.
+# No entrega datos, así que responderla también por http:// no expone nada.
+SECURE_REDIRECT_EXEMPT = [r"^salud/$"]
 # HSTS: el navegador recuerda usar solo HTTPS durante este tiempo. Se parte con 1 hora;
 # cuando el sitio funcione bien con HTTPS se sube a 1 año (31536000).
 SECURE_HSTS_SECONDS = 3600 if HTTPS else 0
