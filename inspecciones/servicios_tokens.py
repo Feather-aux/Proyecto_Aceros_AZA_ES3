@@ -1,6 +1,6 @@
 """Tokens de ingesta: crear y revocar (módulo 6 del Plan ES3, Tomás).
 
-Cubre: RF-06 · D-08 · base de CP-05 y CP-07 (token inválido).
+Cubre: RF-06 · D-08 · base de CP-05 y CP-08 (token inválido).
 
 El token real se muestra UNA sola vez, al crearlo, para configurarlo en el sistema
 de captura. En la base de datos queda solo su hash (SHA-256), igual que los enlaces

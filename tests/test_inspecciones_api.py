@@ -1,6 +1,6 @@
 """Pruebas de la API de ingesta POST /api/v1/inspecciones (CU-13).
 
-Cubre: CP-05 (201) · CP-06 (400 con el campo) · CP-07 (401 token inválido) · CP-08 (409 duplicado)
+Cubre: CP-05 (201) · CP-06 (400 con el campo) · CP-07 (409 duplicado) · CP-08 (401 token inválido)
 · RF-06 · RF-07 · RN-05 · RN-06 · D-08.
 Se usa APIClient de DRF: simula al sistema de captura enviando JSON por HTTP.
 """
@@ -144,7 +144,7 @@ def test_un_cuerpo_que_no_es_json_responde_400(cliente, lote):
     assert respuesta.status_code == 400
 
 
-# ---------- 401 Unauthorized (CP-07, RF-06) ----------
+# ---------- 401 Unauthorized (CP-08, RF-06) ----------
 
 def test_sin_token_responde_401(lote):
     respuesta = APIClient().post(URL, cuerpo(), format="json")
@@ -190,7 +190,7 @@ def test_una_sesion_de_usuario_no_reemplaza_al_token(lote):
     assert api.post(URL, cuerpo(), format="json").status_code == 401
 
 
-# ---------- 409 Conflict (CP-08, RN-05) ----------
+# ---------- 409 Conflict (CP-07, RN-05) ----------
 
 def test_un_duplicado_responde_409_con_el_id_existente(cliente, lote):
     primera = enviar(cliente).json()

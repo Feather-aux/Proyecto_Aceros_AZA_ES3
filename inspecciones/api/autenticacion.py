@@ -1,4 +1,4 @@
-"""Autenticación de la API de ingesta con TokenIngesta (RF-06 · CP-07 · STRIDE suplantación).
+"""Autenticación de la API de ingesta con TokenIngesta (RF-06 · CP-08 · STRIDE suplantación).
 
 El sistema de captura envía su token en la cabecera:
 
