@@ -101,7 +101,11 @@ El token falta, no existe o está revocado. El mensaje es el mismo en los tres c
 
 ### 409 Conflict
 
-La inspección ya estaba registrada (mismo `codigoLote`, `codigoBatch` e `idExterno`, RN-05). El cliente **puede dar el envío por hecho**: no se guarda una segunda copia.
+La inspección ya estaba registrada (mismo `codigoLote`, `codigoBatch` e `idExterno`, RN-05): no se guarda una segunda copia.
+
+- Si es un **reintento** (el cliente ya la había enviado y no supo si llegó), el cliente **puede dar el envío por hecho**.
+- Si llega en el **primer envío**, la medición nueva **no se guardó**: otra fuente ya usaba ese lote, batch e
+  identificador. El simulador lo registra como **conflicto** y lo avisa (ver `docs/simulador.md`).
 
 ```json
 {"codigo": "DUPLICADO", "detalle": "...", "idExistente": 1532}
@@ -112,7 +116,7 @@ La inspección ya estaba registrada (mismo `codigoLote`, `codigoBatch` e `idExte
 | Respuesta | Acción del simulador |
 |---|---|
 | `201` | Envío completo. |
-| `409` | Envío completo (ya estaba guardado). |
+| `409` | En un reintento: envío completo (ya estaba guardado). En el primer envío: conflicto, la medición no se guardó. |
 | `400` | Descartar y registrar el error: reintentar no lo arregla. |
 | `401` | Detener el envío y revisar el token. |
 | Sin respuesta, `5xx` | Guardar en la cola local y reintentar (RNF-12). Gracias al `409`, reintentar nunca duplica. |

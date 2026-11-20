@@ -1,4 +1,4 @@
-"""Pruebas del token de ingesta (RF-06 · D-08 · base de CP-05 y CP-07).
+"""Pruebas del token de ingesta (RF-06 · D-08 · base de CP-05 y CP-08).
 
 Los estados Activo y Revocado los carga la migración 0004_datos_token_ingesta,
 que pytest-django ejecuta al crear la base de datos de prueba.
