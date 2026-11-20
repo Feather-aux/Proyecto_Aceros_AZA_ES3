@@ -41,8 +41,14 @@ def cola(ruta):
         yield abierta
 
 
+DUPLICADO = (LISTO, 409)  # lo que responde el cliente real ante un 409 de la API
+
+
 class ClienteGuion:
-    """Cliente falso: responde con las acciones de `guion` en orden y anota lo que recibió."""
+    """Cliente falso: responde con las acciones de `guion` en orden y anota lo que recibió.
+
+    Cada paso es una acción (con su código típico) o una tupla (acción, código HTTP).
+    """
 
     def __init__(self, *guion):
         self.guion = list(guion)
@@ -50,8 +56,9 @@ class ClienteGuion:
 
     def enviar(self, resultado):
         self.recibidos.append(resultado)
-        accion = self.guion.pop(0) if self.guion else LISTO
-        codigo = {LISTO: 201, DESCARTAR: 400, DETENER: 401, REINTENTAR: None}[accion]
+        paso = self.guion.pop(0) if self.guion else LISTO
+        codigos_tipicos = {LISTO: 201, DESCARTAR: 400, DETENER: 401, REINTENTAR: None}
+        accion, codigo = paso if isinstance(paso, tuple) else (paso, codigos_tipicos[paso])
         return RespuestaEnvio(accion, codigo, None, f"{accion} {codigo}")
 
 
@@ -208,6 +215,56 @@ def test_una_accion_desconocida_no_borra_el_dato(cola):
     assert cola.cantidad() == 1
 
 
+# ---------- 409: reintento legítimo o conflicto ----------
+
+def test_un_409_en_el_primer_envio_es_un_conflicto_y_no_se_da_por_enviado(cola):
+    """Otra fuente ya usaba ese lote y batch: la medición NO se guardó y hay que avisarlo."""
+    cola.agregar(resultados(1)[0])
+
+    resumen = procesar(cola, ClienteGuion(DUPLICADO))
+
+    assert (resumen.enviados, resumen.conflictos, resumen.pendientes) == (0, 1, 0)
+    (_datos, detalle), = cola.descartados()
+    assert detalle.startswith("CONFLICTO: L-001 B-000001")
+    assert "CONFLICTO" in resumen.ultimo_detalle
+
+
+def test_un_409_despues_de_un_intento_fallido_es_un_reintento_y_esta_listo(cola):
+    """Sin respuesta la primera vez (quizás llegó): el 409 siguiente confirma que ya estaba guardada."""
+    cola.agregar(resultados(1)[0])
+    procesar(cola, ClienteGuion(REINTENTAR))
+
+    resumen = procesar(cola, ClienteGuion(DUPLICADO))
+
+    assert (resumen.enviados, resumen.conflictos) == (1, 0)
+    assert cola.cantidad_descartados() == 0
+
+
+def test_el_intento_se_anota_antes_de_enviar(cola):
+    """Si el programa se corta tras enviar y antes de la respuesta, el próximo 409 no es un falso conflicto."""
+    cola.agregar(resultados(1)[0])
+
+    class ClienteQueSeCorta:
+        def enviar(self, resultado):
+            raise KeyboardInterrupt  # Ctrl+C justo mientras esperaba la respuesta
+
+    with pytest.raises(KeyboardInterrupt):
+        procesar(cola, ClienteQueSeCorta())
+    assert cola.pendientes()[0].intentos == 1
+
+    resumen = procesar(cola, ClienteGuion(DUPLICADO))
+    assert (resumen.enviados, resumen.conflictos) == (1, 0)
+
+
+def test_los_conflictos_no_detienen_la_vuelta(cola):
+    for r in resultados(3):
+        cola.agregar(r)
+
+    resumen = procesar(cola, ClienteGuion(DUPLICADO, LISTO, LISTO))
+
+    assert (resumen.conflictos, resumen.enviados, resumen.pendientes) == (1, 2, 0)
+
+
 # ---------- Corte de red de punta a punta (base de CP-36) ----------
 
 @pytest.mark.django_db(transaction=True)
@@ -234,8 +291,10 @@ def test_corte_de_red_y_recuperacion_contra_la_api_real(live_server, catalogos, 
     guardadas = Inspeccion.objects.order_by("id").values_list("batch__codigo_externo", flat=True)
     assert list(guardadas) == [r["codigoBatch"] for r in enviados]
 
-    # 3) Si por error se vuelven a encolar y enviar, la API responde 409 y nada se duplica.
+    # 3) Si por error se vuelven a encolar y enviar, la API responde 409 y nada se duplica. Como no son
+    #    reintentos (la cola no los había enviado nunca), quedan como conflictos y no como enviados.
     for r in enviados:
         cola.agregar(r)
-    assert procesar(cola, ClienteIngesta(live_server.url, token)).enviados == 6
+    resumen = procesar(cola, ClienteIngesta(live_server.url, token))
+    assert (resumen.enviados, resumen.conflictos) == (0, 6)
     assert Inspeccion.objects.count() == 6

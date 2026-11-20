@@ -256,3 +256,50 @@ def test_de_punta_a_punta_un_token_revocado_detiene_el_programa(live_server, lot
     assert "token o URL" in salida
     with ColaLocal(ruta_cola) as cola:
         assert cola.cantidad() == 1  # se detuvo en la primera; la medición no se perdió
+
+
+# ---------- Códigos de batch que no chocan (corrección del 20-nov) ----------
+
+@pytest.mark.django_db(transaction=True)
+def test_de_punta_a_punta_otra_cola_en_el_mismo_lote_avisa_el_conflicto(live_server, lote_y_token, tmp_path):
+    """Dos colas distintas en el mismo lote repiten B-000001: la segunda debe avisar, no darlo por enviado."""
+    _registro, token = lote_y_token
+    generar(live_server.url, token, str(tmp_path / "primera.sqlite3"), 2)
+
+    codigo, salida = generar(live_server.url, token, str(tmp_path / "segunda.sqlite3"), 2)
+
+    assert codigo == SALIDA_OK
+    assert salida.count("CONFLICTO(S)") == 2
+    assert "ATENCIÓN" in salida
+    assert Inspeccion.objects.count() == 2  # nada se duplicó ni se sobrescribió
+    with ColaLocal(str(tmp_path / "segunda.sqlite3")) as cola:
+        assert cola.cantidad_descartados() == 2  # los conflictos quedan registrados, no se pierden en silencio
+
+
+@pytest.mark.django_db(transaction=True)
+def test_de_punta_a_punta_simular_sobre_un_lote_de_demostracion_no_pierde_mediciones(live_server, catalogos,
+                                                                                    ruta_cola):
+    """El error original: generar_datos_demo y el simulador usaban los mismos códigos B-000001...
+
+    Las primeras mediciones del simulador en DEMOSIM-L-002 respondían 409 y se perdían. Ahora los datos
+    de demostración usan DEMO-B-, y el simulador registra todas las suyas.
+    """
+    from inspecciones import datos_demo
+    from usuarios.models import Rol, Usuario
+
+    admin = Usuario.objects.create_user("admin@aza.cl", "Zx9qLm2vTb", nombre_completo="Admin",
+                                        rol=Rol.objects.get(nombre=Rol.ADMINISTRADOR))
+    datos_demo.generar(admin, horas=1, intervalo_minutos=10)
+    lote = Lote.objects.get(codigo=f"{datos_demo.PREFIJO}L-002")
+    antes = Inspeccion.objects.filter(batch__lote=lote).count()
+    _registro, token = crear_token("Simulador de prueba")
+
+    codigo, salida = ejecutar("--url", live_server.url, "--token", token, "--lote", lote.codigo,
+                              "--limite-min", str(lote.receta.limite_min), "--limite-max", str(lote.receta.limite_max),
+                              "--cantidad", "4", "--pausa", "0", "--cola", ruta_cola)
+
+    assert codigo == SALIDA_OK
+    assert "CONFLICTO" not in salida
+    assert salida.count("HTTP 201") == 4
+    assert Inspeccion.objects.filter(batch__lote=lote).count() == antes + 4
+    assert Inspeccion.objects.filter(batch__lote=lote, token_ingesta__isnull=False).count() == 4

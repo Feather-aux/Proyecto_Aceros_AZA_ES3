@@ -55,6 +55,9 @@ OPERADORES = {  # clave: (nombre completo, correo)
     "benito": ("Benito Soto (demo)", f"{PREFIJO_CORREO}benito@aceros-aza.local"),
     "carla": ("Carla Díaz (demo)", f"{PREFIJO_CORREO}carla@aceros-aza.local"),
 }
+# Los batches de demostración no usan «B-» como el simulador: si coincidieran, al simular sobre un lote
+# DEMOSIM- la API respondería 409 y las primeras mediciones del simulador se perderían.
+PREFIJO_BATCH = "DEMO-B-"
 REGISTRO_DEMORA = timedelta(seconds=2)  # la inspección «llega» al sistema 2 s después de capturarse
 
 RECETAS = [
@@ -167,6 +170,7 @@ def generar(por, horas=8, intervalo_minutos=5, semilla=7, proporcion_rechazo=0.0
             generador = Generador(ConfiguracionGenerador(
                 codigo_lote=codigo, limite_min=receta.limite_min, limite_max=receta.limite_max, inicio=desde,
                 intervalo=paso, proporcion_rechazo=proporcion_rechazo, proporcion_cercano=proporcion_cercano,
+                prefijo_batch=PREFIJO_BATCH,
             ), semilla=semilla + orden)
             momento = desde + paso / 2  # la primera medición, un poco después de abrir
             while momento < hasta:

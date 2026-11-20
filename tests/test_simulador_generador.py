@@ -182,3 +182,18 @@ def test_el_inicio_en_utc_tambien_sirve():
     resultado = generador(inicio=datetime(2026, 11, 14, 11, 0, tzinfo=UTC)).siguiente()
 
     assert resultado["timestampCaptura"].endswith("+00:00")
+
+
+# ---------- Prefijo del código de batch ----------
+
+def test_el_prefijo_de_batch_se_puede_cambiar():
+    resultado = generador(prefijo_batch="DEMO-B-").siguiente()
+
+    assert resultado["codigoBatch"] == "DEMO-B-000001"
+    assert resultado["idExterno"] == "DEMO-B-000001-1"
+
+
+@pytest.mark.parametrize("prefijo", ["", "   ", "X" * 31])
+def test_un_prefijo_de_batch_invalido_se_rechaza(prefijo):
+    with pytest.raises(ValueError):
+        config(prefijo_batch=prefijo)

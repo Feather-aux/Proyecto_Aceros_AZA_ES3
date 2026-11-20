@@ -247,3 +247,12 @@ def test_un_administrador_inactivo_no_sirve(admin):
     with pytest.raises(CommandError):
         call_command("generar_datos_demo", stdout=StringIO())
 
+
+
+def test_los_batches_de_demostracion_no_usan_el_prefijo_del_simulador(resumen):
+    """Si usaran «B-» como el simulador, al simular sobre un lote DEMOSIM- la API respondería 409."""
+    from produccion.models import Batch
+
+    codigos = Batch.objects.filter(lote__codigo__startswith=P).values_list("codigo_externo", flat=True)
+    assert all(c.startswith(datos_demo.PREFIJO_BATCH) for c in codigos)
+    assert not any(c.startswith("B-") for c in codigos)
