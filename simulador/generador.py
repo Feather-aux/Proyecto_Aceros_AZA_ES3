@@ -49,6 +49,9 @@ class ConfiguracionGenerador:
     margen_cercano: Decimal = Decimal("2.00")       # igual al umbral de alerta inicial de Miguel
     rechazo_maximo: Decimal = Decimal("8.00")       # qué tan lejos del rango puede caer un rechazo
     primer_batch: int = 1
+    # Prefijo del código de batch. Otra fuente de datos (p. ej. generar_datos_demo) usa uno distinto:
+    # si dos fuentes generan el mismo código en el mismo lote, la API responde 409 y la medición se pierde.
+    prefijo_batch: str = "B-"
 
     def __post_init__(self):
         self.limite_min = redondear(self.limite_min)
@@ -62,6 +65,8 @@ class ConfiguracionGenerador:
         if self.proporcion_rechazo < 0 or self.proporcion_cercano < 0 \
                 or self.proporcion_rechazo + self.proporcion_cercano > 1:
             raise ValueError("Las proporciones deben ser >= 0 y sumar como máximo 1.")
+        if not self.prefijo_batch.strip() or len(self.prefijo_batch) > 30:
+            raise ValueError("El prefijo de batch no puede estar vacío ni superar 30 caracteres.")
         if self.intervalo <= timedelta(0):
             raise ValueError("El intervalo entre batches debe ser positivo.")
         # Un «aprobado» debe quedar a más de `margen` de ambos límites: el rango necesita espacio para eso.
@@ -142,7 +147,7 @@ class Generador:
 
         angulo = self.angulo(self.elegir_tipo())
         dentro = c.limite_min <= angulo <= c.limite_max
-        codigo_batch = f"B-{numero:06d}"
+        codigo_batch = f"{c.prefijo_batch}{numero:06d}"  # máx. 30 + 6 = 36 caracteres (columna: 40)
         return {
             "idExterno": f"{codigo_batch}-1",  # una inspección por batch (supuesto ES1)
             "codigoLote": c.codigo_lote,

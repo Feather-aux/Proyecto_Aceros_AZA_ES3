@@ -140,10 +140,15 @@ class Simulador:
             partes.append(f"{resumen.enviados} enviada(s)")
         if resumen.descartados:
             partes.append(f"{resumen.descartados} descartada(s)")
+        if resumen.conflictos:
+            partes.append(f"{resumen.conflictos} CONFLICTO(S)")
         if resumen.sin_conexion:
             partes.append("SIN CONEXIÓN")
         partes.append(f"cola: {resumen.pendientes}")
         self.escribir(f"  -> {' · '.join(partes)} · {resumen.ultimo_detalle}".rstrip(" ·"))
+        if resumen.conflictos:
+            self.escribir("  ATENCIÓN: el sistema ya tenía una medición con ese lote y batch, así que esta NO se "
+                          "guardó. Use un lote propio para el simulador (ver --estado y docs/simulador.md).")
         if resumen.detenido:
             self.escribir("  La API rechazó la configuración (token o URL). Revise y vuelva a ejecutar; "
                           "los pendientes siguen en la cola.")

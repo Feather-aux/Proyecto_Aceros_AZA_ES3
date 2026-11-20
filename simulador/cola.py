@@ -64,8 +64,9 @@ class Pendiente:
 class ResumenEnvio:
     """Lo que pasó en una llamada a procesar()."""
 
-    enviados: int = 0       # LISTO: la API los tiene (201 o 409)
+    enviados: int = 0       # LISTO: la API los tiene (201, o 409 de un reintento)
     descartados: int = 0    # DESCARTAR: inválidos, guardados en la tabla descartado
+    conflictos: int = 0     # 409 en el PRIMER envío: el código ya era de otra medición; esta no se guardó
     pendientes: int = 0     # los que siguen en la cola al terminar
     detenido: bool = False  # DETENER: token o URL mal configurados
     sin_conexion: bool = False  # REINTENTAR: se dejó de intentar hasta la próxima vuelta
@@ -122,12 +123,15 @@ class ColaLocal:
         with self._conexion:
             self._conexion.execute("DELETE FROM pendiente WHERE id = ?", (pendiente_id,))
 
+    def marcar_intento(self, pendiente_id):
+        """Cuenta un intento ANTES de enviar. Si el programa se corta tras enviar y antes de recibir la
+        respuesta, el intento ya quedó anotado: el próximo 409 se reconoce como un reintento legítimo."""
+        with self._conexion:
+            self._conexion.execute("UPDATE pendiente SET intentos = intentos + 1 WHERE id = ?", (pendiente_id,))
+
     def registrar_fallo(self, pendiente_id, detalle):
         with self._conexion:
-            self._conexion.execute(
-                "UPDATE pendiente SET intentos = intentos + 1, ultimo_error = ? WHERE id = ?",
-                (detalle, pendiente_id),
-            )
+            self._conexion.execute("UPDATE pendiente SET ultimo_error = ? WHERE id = ?", (detalle, pendiente_id))
 
     def descartar(self, pendiente, detalle):
         """Mueve un pendiente a la tabla descartado en una sola transacción (no se pierde el registro)."""
@@ -170,10 +174,22 @@ def procesar(cola, cliente, maximo=None):
     """
     resumen = ResumenEnvio()
     for pendiente in cola.pendientes(maximo):
+        primer_envio = pendiente.intentos == 0
+        cola.marcar_intento(pendiente.id)
         respuesta = cliente.enviar(pendiente.resultado)
         resumen.ultimo_detalle = respuesta.detalle
 
-        if respuesta.accion == LISTO:
+        if respuesta.accion == LISTO and respuesta.codigo_http == 409 and primer_envio:
+            # Un 409 solo es «ya estaba» si este resultado se había enviado antes. En el primer envío
+            # significa que OTRA medición ya usaba ese lote, batch e id: esta no se guardó. No se
+            # da por enviada: queda registrada como conflicto en la tabla descartado y se avisa.
+            r = pendiente.resultado
+            detalle = (f"CONFLICTO: {r['codigoLote']} {r['codigoBatch']} ya existía en el sistema antes del "
+                       "primer envío (409). La medición no se guardó: otra fuente usa los mismos códigos de batch.")
+            cola.descartar(pendiente, detalle)
+            resumen.conflictos += 1
+            resumen.ultimo_detalle = detalle
+        elif respuesta.accion == LISTO:
             cola.quitar(pendiente.id)
             resumen.enviados += 1
         elif respuesta.accion == DESCARTAR:

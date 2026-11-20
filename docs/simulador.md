@@ -57,12 +57,22 @@ Se detiene con **Ctrl+C**. Cada línea muestra el batch, el ángulo y el resulta
 **Reiniciar es seguro:** la cola guarda el último batch generado por lote. Al volver a ejecutar, el simulador
 sigue en el número siguiente; no repite batches (que la API rechazaría como duplicados).
 
+**Conflictos (`CONFLICTO(S)` y `ATENCIÓN`):** el contador vive en el archivo de la cola. Si se usa otro archivo
+(se borró `cola_simulador.sqlite3`, se ejecutó desde otra carpeta o desde otro computador) en un lote que ya
+recibió mediciones del simulador, se repetirían los códigos `B-000001`, `B-000002`… La API responde 409 y esas
+mediciones **no se guardan**. El simulador lo detecta (un 409 en el primer envío no es un reintento), no las da
+por enviadas, las registra en la tabla `descartado` de la cola y muestra una línea `ATENCIÓN`. Solución: usar un
+lote nuevo para la simulación o conservar siempre el mismo archivo de cola.
+
+Los datos de demostración (`generar_datos_demo`) usan códigos `DEMO-B-000001…`, distintos de los del simulador:
+se puede simular sin problema sobre un lote `DEMOSIM-` abierto, como `DEMOSIM-L-002`.
+
 ## Qué pasa si se corta la red (RNF-12)
 
 Cada resultado se guarda en `cola_simulador.sqlite3` **antes** de enviarse y sale de ahí solo cuando la API lo
 confirma. Si no hay conexión, se queda en la cola y la línea dice `SIN CONEXIÓN · cola: N`. Al volver la red, los
-pendientes se envían en el orden en que se capturaron. Si una medición ya había llegado, la API responde 409 y
-no se duplica.
+pendientes se envían en el orden en que se capturaron. Si una medición ya había llegado (un reintento), la API
+responde 409, el simulador la da por entregada y no se duplica.
 
 Para revisar la cola sin enviar nada:
 
