@@ -30,7 +30,7 @@ from .forms import (
     FormularioSolicitudRecuperacion,
 )
 from .models import PoliticaAcceso, Usuario
-from .permisos import SOLO_ADMINISTRADOR, rol_requerido
+from .permisos import SOLO_ADMINISTRADOR, es_operador, rol_requerido
 
 USUARIOS_POR_PAGINA = 25
 
@@ -55,16 +55,26 @@ def _destino_seguro(request):
     return None
 
 
+def pagina_de_inicio(usuario):
+    """Primera pantalla de cada rol al entrar (observación 13 del docente, ES3).
+
+    El Operador trabaja mirando el resultado en curso, así que entra directo al monitoreo;
+    Supervisor y Administrador llegan al inicio, con los módulos de su perfil.
+    """
+    return "monitoreo:en_curso" if es_operador(usuario) else "inicio"
+
+
 def iniciar_sesion(request):
     """CU-01: pantalla de inicio de sesión."""
     if request.user.is_authenticated:
-        return redirect("inicio")
+        return redirect(pagina_de_inicio(request.user))
 
     if request.method == "POST":
         formulario = FormularioLogin(request.POST, request=request)
         if formulario.is_valid():  # llama a autenticar(): no invocar dos veces
-            login(request, formulario.resultado.usuario)  # crea la sesión
-            return redirect(_destino_seguro(request) or "inicio")
+            usuario = formulario.resultado.usuario
+            login(request, usuario)  # crea la sesión
+            return redirect(_destino_seguro(request) or pagina_de_inicio(usuario))
     else:
         formulario = FormularioLogin(request=request)
 

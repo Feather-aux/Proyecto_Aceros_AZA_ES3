@@ -127,7 +127,7 @@ def test_la_persona_entra_con_la_contrasena_inicial(cliente_admin):
     cliente_admin.post(NUEVO, datos_nuevo())
     respuesta = Client().post("/accounts/login/", {"email": "ana@aza.cl", "password": NUEVA})
     assert respuesta.status_code == 302
-    assert respuesta.url == "/"
+    assert respuesta.url == "/monitoreo/"  # es Operador: entra directo al monitoreo
 
 
 def test_la_creacion_queda_en_la_auditoria_sin_contrasena(cliente_admin, admin):

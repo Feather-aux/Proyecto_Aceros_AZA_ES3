@@ -185,7 +185,7 @@ def test_recorrido_completo_desde_el_login(client, usuario):
     assert "Tu contraseña fue actualizada" in client.get("/accounts/login/").content.decode()
     respuesta = client.post("/accounts/login/", {"email": "ana@aza.cl", "password": NUEVA})
     assert respuesta.status_code == 302
-    assert respuesta.url == "/"
+    assert respuesta.url == "/monitoreo/"  # Ana es Operador: entra directo al monitoreo
 
 def test_la_respuesta_es_igual_exista_o_no_el_correo(client, usuario):
     existe = client.post("/accounts/recuperar/", {"email": "ana@aza.cl"})

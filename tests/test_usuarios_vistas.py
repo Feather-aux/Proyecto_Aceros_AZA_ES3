@@ -8,7 +8,7 @@ Cubre los casos CP-01, CP-02, CP-03 y CP-25 de ES2 a nivel de pantalla.
 import pytest
 from django.test import Client
 
-from usuarios.models import Usuario
+from usuarios.models import Rol, Usuario
 
 # Marca todas las pruebas del archivo como "necesitan base de datos".
 pytestmark = pytest.mark.django_db
@@ -48,7 +48,7 @@ def test_login_correcto_crea_sesion_y_redirige(client, usuario):
     # CP-01: el correo se escribe en mayúsculas a propósito (se normaliza).
     respuesta = iniciar(client, email="ANA@aza.cl")
     assert respuesta.status_code == 302
-    assert respuesta.url == "/"
+    assert respuesta.url == "/monitoreo/"  # Ana es Operador (observación 13: entra directo al monitoreo)
     assert hay_sesion(client)
 
     usuario.refresh_from_db()
@@ -116,7 +116,32 @@ def test_next_externo_se_ignora(client, usuario):
     """Protección contra open redirect: nunca se sale de nuestro sitio."""
     respuesta = iniciar(client, next="https://sitio-malo.com/x")
     assert respuesta.status_code == 302
+    assert respuesta.url == "/monitoreo/"
+
+
+# ---------- Primera pantalla según el rol (observación 13 del docente, ES3) ----------
+
+@pytest.mark.parametrize("rol", [Rol.SUPERVISOR, Rol.ADMINISTRADOR])
+def test_supervisor_y_administrador_entran_al_inicio(client, rol):
+    Usuario.objects.create_user("jefe@aza.cl", CLAVE, nombre_completo="Jefe", rol=Rol.objects.get(nombre=rol))
+    respuesta = iniciar(client, email="jefe@aza.cl")
     assert respuesta.url == "/"
+
+
+def test_el_operador_entra_directo_al_monitoreo_y_lo_ve(client, usuario):
+    respuesta = client.post(LOGIN, {"email": "ana@aza.cl", "password": CLAVE}, follow=True)
+    assert respuesta.redirect_chain == [("/monitoreo/", 302)]
+    assert respuesta.status_code == 200
+
+
+def test_un_next_interno_manda_sobre_el_monitoreo_del_operador(client, usuario):
+    respuesta = iniciar(client, next="/alertas/")
+    assert respuesta.url == "/alertas/"
+
+
+def test_operador_con_sesion_que_vuelve_al_login_va_al_monitoreo(client, usuario):
+    iniciar(client)
+    assert client.get(LOGIN).url == "/monitoreo/"
 
 
 # ---------- Logout y CSRF ----------

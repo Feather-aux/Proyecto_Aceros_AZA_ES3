@@ -22,7 +22,10 @@ from .presentacion import resumen
 from .turnos import solo_lo_propio, turno_actual, turno_en_curso
 
 POR_PAGINA = 25
-REFRESCO_MS = 3000  # RF-11: el resultado se actualiza en menos de 3 s
+# RF-11: el resultado nuevo debe verse en menos de 3 s. En el peor caso llega justo después de
+# una consulta y se ve en la siguiente: demora = intervalo + tiempo de respuesta. Con 3 s ese
+# peor caso pasaba de 3 s (observación 14 del docente); con 2 s queda 1 s para la respuesta.
+REFRESCO_MS = 2000
 
 
 def _lote_elegido(request):
