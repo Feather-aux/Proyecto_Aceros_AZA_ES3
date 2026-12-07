@@ -96,3 +96,46 @@ jobs:
 
       - name: Pruebas (pytest)
         run: pytest -q
+
+  # Pruebas de punta a punta (observación 5 del docente): un Chromium real recorre la interfaz de cada
+  # perfil contra el servidor de Django. Van aparte porque necesitan instalar el navegador.
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: aza
+          POSTGRES_PASSWORD: aza
+          POSTGRES_DB: aceros_aza
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      SECRET_KEY: clave-solo-para-ci
+      DB_NAME: aceros_aza
+      DB_USER: aza
+      DB_PASSWORD: aza
+      DB_HOST: localhost
+      DB_PORT: "5432"
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v5
+
+      - name: Instalar Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Instalar dependencias y Chromium
+        run: |
+          pip install -r requirements-e2e.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Pruebas de punta a punta (Playwright)
+        run: pytest -m e2e tests/e2e
