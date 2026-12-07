@@ -9,7 +9,7 @@
   if (!panel) { return; }
 
   var url = panel.dataset.url;
-  var cada = Number(panel.dataset.cada) || 3000;
+  var cada = Number(panel.dataset.cada) || 2000;
   var estadoConexion = document.getElementById("estado-conexion");
   var bloqueDatos = document.getElementById("bloque-datos");
   var bloqueVacio = document.getElementById("bloque-vacio");
