@@ -22,7 +22,7 @@ from django.utils import timezone
 from aceros_aza.fechas import filtro_por_dias
 from alertas.models import Alerta, SeveridadAlerta
 from alertas.reglas import formato_grados
-from produccion.models import EventoLote, Lote, Turno
+from produccion.models import AsignacionTurno, EventoLote, Lote, Turno
 
 from .models import EstadoInspeccion, Inspeccion
 
@@ -448,6 +448,67 @@ class IndicadorService:
             "etiquetas": list(posicion),
             "series": list(series.values()),
         }
+
+
+# ---------------------------------------------------------------------------
+# Indicadores propios del Operador (HU16 · observación 11 del docente)
+# ---------------------------------------------------------------------------
+
+def horas_a_cargo(tramos, inicio, fin):
+    """Horas a cargo dentro de [inicio, fin), con 1 decimal. `tramos`: pares (desde, hasta o None si sigue)."""
+    total = timedelta()
+    for desde, hasta in tramos:
+        tramo = min(hasta or fin, fin) - max(desde, inicio)
+        if tramo > timedelta():
+            total += tramo
+    return Decimal(str(total.total_seconds() / 3600)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+
+
+def _porcentaje_de(parte, total):
+    return None if not total else (Decimal(parte) * 100 / total).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+
+
+class IndicadoresDelOperador:
+    """HU16: «necesito ver mis propios indicadores del turno y del mes». Solo lo atribuido al operador.
+
+    Usa las mismas definiciones que la comparación de operadores (RF-24): tasa, rango probable,
+    tasa esperada según sus recetas, alertas y mediana de respuesta; agrega % de advertencias y horas.
+    """
+
+    @staticmethod
+    def _advertencias(inspecciones):
+        return Alerta.objects.filter(inspeccion__in=inspecciones.values("pk"),
+                                     severidad__nombre=SeveridadAlerta.ADVERTENCIA).count()
+
+    @staticmethod
+    def del_turno(turno, ahora=None):
+        """Cifras del turno en curso: desde que lo tomó hasta ahora."""
+        ahora = ahora or timezone.now()
+        inspecciones = Inspeccion.objects.filter(asignacion=turno)
+        fila = IndicadorService.conteos(inspecciones)
+        respuestas, alertas = IndicadorService._alertas_por_operador(inspecciones)
+        fila["alertas"] = alertas.get(turno.operador_id, 0)
+        fila["respuesta_min"] = mediana_minutos(respuestas.get(turno.operador_id, []))
+        fila["advertencias"] = IndicadoresDelOperador._advertencias(inspecciones)
+        fila["pct_advertencias"] = _porcentaje_de(fila["advertencias"], fila["total"])
+        fila["horas"] = horas_a_cargo([(turno.inicio, turno.fin)], turno.inicio, ahora)
+        fila["lote"] = turno.lote.codigo
+        fila["inicio"] = turno.inicio
+        return fila
+
+    @staticmethod
+    def del_periodo(usuario, desde, hasta, ahora=None):
+        """Cifras de `usuario` entre dos días (ambos inclusive), p. ej. un mes."""
+        ahora = ahora or timezone.now()
+        fila = IndicadorService.por_operador(desde, hasta, operadores=[usuario])[0]
+        inspecciones = IndicadorService.inspecciones(desde, hasta).filter(operador=usuario)
+        fila["advertencias"] = IndicadoresDelOperador._advertencias(inspecciones)
+        fila["pct_advertencias"] = _porcentaje_de(fila["advertencias"], fila["total"])
+        inicio = timezone.make_aware(datetime.combine(desde, time.min))
+        fin = min(timezone.make_aware(datetime.combine(hasta + timedelta(days=1), time.min)), ahora)
+        tramos = AsignacionTurno.objects.filter(operador=usuario, inicio__lt=fin).values_list("inicio", "fin")
+        fila["horas"] = horas_a_cargo(list(tramos), inicio, fin)
+        return fila
 
 
 # ---------------------------------------------------------------------------

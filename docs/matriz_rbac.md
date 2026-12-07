@@ -16,6 +16,7 @@ Quién puede usar cada parte del sistema. Completa la matriz de ES2 §6.2 (que n
 | Asignar, revisar y registrar turnos pasados (CU-17) | `produccion:asignar_turno`, `produccion:turnos`, `produccion:turno_retroactivo` | No | Sí | Sí | No |
 | Ver trazabilidad de lote (CU-08) | `reportes:trazabilidad`, `reportes:trazabilidad_lote` | **No (D-17)** | Sí | Sí | No |
 | Dashboard de indicadores y comparaciones (CU-06, CU-07, CU-18) | `reportes:indicadores`, `reportes:comparar`, `reportes:comparar_operadores` | No | Sí | Sí | No |
+| Mis indicadores del turno y del mes (HU16) | `reportes:mis_indicadores` | Sí (solo los propios) | No | No | No |
 | Exportar reportes (CU-09) | `reportes:exportar_csv`, `reportes:exportar_pdf`, `reportes:exportar_operadores_csv` | No | Sí | Sí | No |
 | Configurar umbral de alerta (CU-12) | `alertas:umbral` | No | Sí | Sí | No |
 | Gestionar usuarios (CU-11) | `lista_usuarios`, `crear_usuario`, `editar_usuario`, `cambiar_estado_usuario`, `asignar_contrasena`, `politica_acceso`, `politica_usuario` | No | No | Sí | No |

@@ -1,0 +1,11 @@
+{# Cifras de «Mis indicadores» (HU16). Requiere: fila (IndicadoresDelOperador.del_turno o del_periodo). #}
+<div class="row g-3">
+  <div class="col-6 col-lg-2"><div class="border rounded p-2 h-100"><div class="text-muted small">Inspecciones</div><div class="fs-4 fw-semibold">{{ fila.total }}</div></div></div>
+  <div class="col-6 col-lg-2"><div class="border rounded p-2 h-100"><div class="text-muted small">Aprobadas</div><div class="fs-4 fw-semibold">{{ fila.aprobadas }}</div></div></div>
+  <div class="col-6 col-lg-2"><div class="border rounded p-2 h-100"><div class="text-muted small">Rechazadas</div><div class="fs-4 fw-semibold">{{ fila.rechazadas }}</div></div></div>
+  <div class="col-6 col-lg-2"><div class="border rounded p-2 h-100"><div class="text-muted small">Advertencias</div><div class="fs-4 fw-semibold">{{ fila.advertencias }}</div>
+    <div class="small text-muted">{% if fila.pct_advertencias is None %}—{% else %}{{ fila.pct_advertencias|floatformat:1 }} % de las inspecciones{% endif %}</div></div></div>
+  <div class="col-6 col-lg-2"><div class="border rounded p-2 h-100"><div class="text-muted small">Alertas</div><div class="fs-4 fw-semibold">{{ fila.alertas }}</div>
+    <div class="small text-muted">{% if fila.respuesta_min is None %}sin visualizaciones{% else %}respuesta: {{ fila.respuesta_min|floatformat:1 }} min (mediana){% endif %}</div></div></div>
+  <div class="col-6 col-lg-2"><div class="border rounded p-2 h-100"><div class="text-muted small">Tasa de aprobación</div><div class="fs-4 fw-semibold">{{ fila.tasa_texto }}</div></div></div>
+</div>
