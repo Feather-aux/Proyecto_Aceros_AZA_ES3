@@ -11,7 +11,9 @@ En la base de datos se guarda solo el HASH del token (SHA-256). El token real vi
 """
 
 import hashlib
+import logging
 import secrets
+import smtplib
 from datetime import timedelta
 
 from django.core.mail import send_mail
@@ -24,6 +26,8 @@ from auditoria.servicios import AccionAuditoria, registrar
 from .models import TokenRecuperacion, Usuario
 
 HORAS_VIGENCIA = 24
+
+logger = logging.getLogger(__name__)
 
 
 def hash_token(token):
@@ -57,8 +61,15 @@ def solicitar_recuperacion(email, construir_enlace, ahora=None):
     if usuario is None or not usuario.is_active:
         return False
 
-    enviar_enlace(usuario, construir_enlace, "usuarios/correo_recuperacion.txt",
-                  "Recuperación de contraseña · Aceros AZA", ahora)
+    try:
+        enviar_enlace(usuario, construir_enlace, "usuarios/correo_recuperacion.txt",
+                      "Recuperación de contraseña · Aceros AZA", ahora)
+    except (smtplib.SMTPException, OSError):
+        # El servidor de correo falló (credenciales, red, puerto). La persona ve la misma página
+        # que siempre (anti-enumeración) y el error queda en el registro de la aplicación, con el
+        # detalle técnico, para que el Administrador lo revise. Se registra el id, no el correo.
+        logger.exception("No se pudo enviar el correo de recuperación a la cuenta %s", usuario.pk)
+        return False
     return True
 
 
