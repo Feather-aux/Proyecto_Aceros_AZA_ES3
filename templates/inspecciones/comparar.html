@@ -61,5 +61,8 @@
 {{ grafico|json_script:"datos-comparacion" }}
 <script src="{% static 'js/chart.umd.min.js' %}"></script>
 <script src="{% static 'js/comparar.js' %}"></script>
+{% if evolucion %}
+{% include "inspecciones/_evolucion.html" with titulo="Evolución de las recetas elegidas (curvas superpuestas)" %}
+{% endif %}
 {% endif %}
 {% endblock %}

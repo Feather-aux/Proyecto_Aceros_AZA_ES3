@@ -172,6 +172,21 @@ def exportar_pdf(request):
 # Dashboard de indicadores y comparación de recetas (CU-06, CU-07)
 # ---------------------------------------------------------------------------
 
+def _evolucion_para_pantalla(evolucion):
+    """Prepara IndicadorService.evolucion() para la plantilla: datos del gráfico y la tabla equivalente."""
+    if evolucion is None:
+        return None
+    filas = [
+        {"etiqueta": etiqueta, "celdas": [
+            {"angulo": serie["angulos"][i], "tasa": serie["tasas"][i], "inspecciones": serie["inspecciones"][i]}
+            for serie in evolucion["series"]
+        ]}
+        for i, etiqueta in enumerate(evolucion["etiquetas"])
+    ]
+    return {"granularidad": evolucion["granularidad"], "series": evolucion["series"],
+            "filas": filas, "grafico": evolucion}
+
+
 @rol_requerido(*SUPERVISION)
 def indicadores(request):
     """Tasa de aprobación por receta, por lote y por turno en un período."""
@@ -187,6 +202,7 @@ def indicadores(request):
         "por_lote": IndicadorService.por_lote(desde, hasta),
         "por_turno": IndicadorService.por_turno(desde, hasta),
         "por_operador": IndicadorService.por_operador(desde, hasta),  # SC-01
+        "evolucion": _evolucion_para_pantalla(IndicadorService.evolucion(desde, hasta)),  # HU06
         "muestra_minima": MUESTRA_MINIMA,
         "qs": request.GET.urlencode(),
         "hay_datos": True,
@@ -255,5 +271,8 @@ def comparar(request):
                 "rechazadas": [f["rechazadas"] for f in filas],
                 "sin_receta": [f["sin_receta"] for f in filas],
             },
+            # HU06: curvas superpuestas de las recetas elegidas en el tiempo.
+            "evolucion": _evolucion_para_pantalla(
+                IndicadorService.evolucion(datos["desde"], datos["hasta"], recetas=datos["recetas"])),
         })
     return render(request, "inspecciones/comparar.html", contexto)

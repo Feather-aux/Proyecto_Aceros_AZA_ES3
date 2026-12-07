@@ -10,13 +10,14 @@ se muestran aparte para que no queden ocultas.
 """
 
 from dataclasses import dataclass
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from math import sqrt
 from statistics import median
 
 from django.db.models import Avg, Count, Max, Min, Q
-from django.db.models.functions import ExtractHour
+from django.db.models.functions import ExtractHour, Trunc
+from django.utils import timezone
 
 from aceros_aza.fechas import filtro_por_dias
 from alertas.models import Alerta, SeveridadAlerta
@@ -106,6 +107,43 @@ def mediana_minutos(duraciones):
         return None
     minutos = median(d.total_seconds() / 60 for d in duraciones)
     return Decimal(str(minutos)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+
+
+# Evolución en el tiempo (HU06 · observación 12 del docente): el tamaño de cada punto del gráfico
+# depende del largo del período, para que la línea tenga suficientes puntos sin volverse ilegible.
+MAX_DIAS_POR_HORA = 2     # hasta 2 días: un punto por hora (≤ 48 puntos)
+MAX_DIAS_POR_DIA = 92     # hasta ~3 meses: un punto por día (≤ 92 puntos); más largo: uno por semana
+
+
+def elegir_granularidad(inicio, fin):
+    """'hour', 'day' o 'week' según cuántos días hay entre dos instantes (fin incluido)."""
+    dias = (fin - inicio).total_seconds() / 86400
+    if dias <= MAX_DIAS_POR_HORA:
+        return "hour"
+    return "day" if dias <= MAX_DIAS_POR_DIA else "week"
+
+
+def _inicio_de_tramo(instante, granularidad):
+    """Primer instante (hora de Santiago) del tramo que contiene `instante`."""
+    local = timezone.localtime(instante)
+    if granularidad == "hour":
+        return local.replace(minute=0, second=0, microsecond=0)
+    dia = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    return dia if granularidad == "day" else dia - timedelta(days=dia.weekday())  # semana desde el lunes
+
+
+def _siguiente_tramo(inicio, granularidad):
+    if granularidad == "hour":
+        return timezone.localtime(inicio + timedelta(hours=1))  # en UTC: correcto también al cambiar la hora
+    paso = timedelta(days=1 if granularidad == "day" else 7)
+    return timezone.make_aware(datetime.combine(inicio.date() + paso, time.min))
+
+
+def etiqueta_de_tramo(inicio, granularidad):
+    """Texto del eje X: «07-12 14:00», «07-12» o «sem. 07-12»."""
+    if granularidad == "hour":
+        return f"{inicio:%d-%m %H:00}"
+    return f"{inicio:%d-%m}" if granularidad == "day" else f"sem. {inicio:%d-%m}"
 
 
 # ---------------------------------------------------------------------------
@@ -359,6 +397,57 @@ class IndicadorService:
             fila["limites"] = f"{formato_grados(receta.limite_min)} – {formato_grados(receta.limite_max)}"
             filas.append(fila)
         return filas
+
+    @staticmethod
+    def evolucion(desde=None, hasta=None, recetas=None):
+        """Ángulo medio y tasa de aprobación en el tiempo (HU06 · observación 12).
+
+        Sin `recetas`: una sola serie, «Planta», con todas las inspecciones del período.
+        Con `recetas`: una serie por receta, en el orden recibido, para superponer sus curvas.
+        Los tramos sin inspecciones quedan en None (la línea se corta: no se inventan datos).
+        Devuelve None si el período no tiene inspecciones.
+        """
+        consulta = IndicadorService.inspecciones(desde, hasta)
+        if recetas is not None:
+            recetas = list(recetas)
+            consulta = consulta.filter(receta__in=recetas)
+        extremos = consulta.aggregate(primera=Min("capturada_en"), ultima=Max("capturada_en"))
+        if extremos["primera"] is None:
+            return None
+        # El eje cubre el período pedido; si una fecha falta, la primera o la última inspección.
+        inicio = timezone.make_aware(datetime.combine(desde, time.min)) if desde else extremos["primera"]
+        fin = timezone.make_aware(datetime.combine(hasta, time.max)) if hasta else extremos["ultima"]
+        granularidad = elegir_granularidad(inicio, fin)
+
+        tramos = []
+        tramo = _inicio_de_tramo(inicio, granularidad)
+        while tramo <= fin:
+            tramos.append(tramo)
+            tramo = _siguiente_tramo(tramo, granularidad)
+        posicion = {etiqueta_de_tramo(t, granularidad): i for i, t in enumerate(tramos)}
+
+        campos = ["tramo"] if recetas is None else ["tramo", "receta_id"]
+        datos = (
+            consulta.annotate(tramo=Trunc("capturada_en", granularidad, tzinfo=timezone.get_current_timezone()))
+            .values(*campos).annotate(**_agregados()).order_by()
+        )
+        nombres = {None: "Planta"} if recetas is None else {r.pk: r.codigo for r in recetas}
+        series = {clave: {"nombre": nombre, "angulos": [None] * len(tramos), "tasas": [None] * len(tramos),
+                          "inspecciones": [0] * len(tramos)} for clave, nombre in nombres.items()}
+        for dato in datos:
+            i = posicion.get(etiqueta_de_tramo(timezone.localtime(dato["tramo"]), granularidad))
+            if i is None:
+                continue
+            fila = _completar(dato)
+            serie = series[dato.get("receta_id")]
+            serie["inspecciones"][i] = fila["total"]
+            serie["angulos"][i] = None if fila["angulo_promedio"] is None else float(fila["angulo_promedio"])
+            serie["tasas"][i] = None if fila["tasa"] is None else float(fila["tasa"])
+        return {
+            "granularidad": {"hour": "hora", "day": "día", "week": "semana"}[granularidad],
+            "etiquetas": list(posicion),
+            "series": list(series.values()),
+        }
 
 
 # ---------------------------------------------------------------------------
