@@ -1,0 +1,34 @@
+{% comment %}
+Evolución en el tiempo del ángulo medio y de la tasa (HU06 · observación 12). Requiere: evolucion
+(de IndicadorService.evolucion) y titulo. La tabla repite los datos del gráfico para quien no lo ve.
+{% endcomment %}
+{% load static %}
+<div class="card shadow-sm mb-4" id="evolucion">
+  <div class="card-header bg-white"><strong>{{ titulo }}</strong>
+    <span class="text-muted small">(un punto por {{ evolucion.granularidad }}; un corte en la línea es un tramo sin inspecciones)</span></div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-lg-6"><div style="position: relative; height: 18rem;">
+        <canvas id="grafico-evolucion-angulo" role="img" aria-label="Gráfico de líneas: ángulo medio por {{ evolucion.granularidad }}"></canvas></div></div>
+      <div class="col-lg-6"><div style="position: relative; height: 18rem;">
+        <canvas id="grafico-evolucion-tasa" role="img" aria-label="Gráfico de líneas: tasa de aprobación por {{ evolucion.granularidad }}"></canvas></div></div>
+    </div>
+    <details class="mt-3">
+      <summary>Ver los datos del gráfico en una tabla</summary>
+      <div class="table-responsive mt-2">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light"><tr><th scope="col">Tramo</th>
+            {% for serie in evolucion.series %}<th scope="col" class="text-end">{{ serie.nombre }}: ángulo medio</th><th scope="col" class="text-end">{{ serie.nombre }}: tasa</th><th scope="col" class="text-end">{{ serie.nombre }}: inspecciones</th>{% endfor %}</tr></thead>
+          <tbody>
+            {% for fila in evolucion.filas %}
+            <tr><th scope="row" class="fw-normal">{{ fila.etiqueta }}</th>
+              {% for celda in fila.celdas %}<td class="text-end">{% if celda.angulo is None %}—{% else %}{{ celda.angulo|floatformat:2 }}°{% endif %}</td><td class="text-end">{% if celda.tasa is None %}—{% else %}{{ celda.tasa|floatformat:1 }} %{% endif %}</td><td class="text-end">{{ celda.inspecciones }}</td>{% endfor %}</tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </div>
+</div>
+{{ evolucion.grafico|json_script:"datos-evolucion" }}
+<script src="{% static 'js/evolucion.js' %}"></script>{# la página carga antes chart.umd.min.js #}
