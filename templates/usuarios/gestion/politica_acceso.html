@@ -1,0 +1,65 @@
+{% extends "layout/app.html" %}
+
+{% block titulo %}Política de acceso · Aceros AZA{% endblock %}
+
+{% block ancho %} style="max-width: 48rem;"{% endblock %}
+
+{% block pagina %}
+  <h1 class="h3">Política de acceso</h1>
+  <p class="text-muted">Protección contra el adivinamiento de contraseñas (RNF-01). Cuando una cuenta llega al máximo de
+    intentos fallidos seguidos, queda bloqueada los minutos indicados. Los cambios rigen desde el próximo intento
+    fallido; un bloqueo que ya está vigente termina a la hora prevista.</p>
+
+  {% if formulario.non_field_errors %}
+    <div class="alert alert-danger" role="alert">{{ formulario.non_field_errors|join:" " }}</div>
+  {% endif %}
+
+  <form method="post" novalidate class="card card-body mb-4"
+        data-confirmar="¿Aplicar esta política a todas las cuentas que no tienen una excepción propia?"
+        data-confirmar-boton="Guardar política">
+    {% csrf_token %}
+    <h2 class="h5">Política global</h2>
+    {% include "usuarios/gestion/_campos.html" %}
+    <p class="small text-muted mb-3">Última modificación: {{ politica.actualizado_en|date:"d-m-Y H:i" }}.</p>
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-success">Guardar política</button>
+      <a class="btn btn-outline-secondary" href="{% url 'lista_usuarios' %}">Volver a usuarios</a>
+    </div>
+  </form>
+
+  <h2 class="h5">Cuentas con excepción propia</h2>
+  {% if excepciones %}
+    <div class="table-responsive">
+      <table class="table table-sm table-striped align-middle bg-white">
+        <caption>{{ excepciones|length }} cuenta(s) con valores propios. Un guion indica que usa el valor global.</caption>
+        <thead class="table-success">
+          <tr>
+            <th scope="col">Nombre</th>
+            <th scope="col">Correo</th>
+            <th scope="col">Intentos</th>
+            <th scope="col">Minutos de bloqueo</th>
+            <th scope="col"><span class="visually-hidden">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for usuario in excepciones %}
+            <tr>
+              <td>{{ usuario.nombre_completo }}</td>
+              <td>{{ usuario.email }}</td>
+              <td>{{ usuario.max_intentos_propio|default:"—" }}</td>
+              <td>{{ usuario.minutos_bloqueo_propio|default:"—" }}</td>
+              <td><a class="btn btn-outline-secondary btn-sm" href="{% url 'politica_usuario' usuario.pk %}">Editar</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted">Ninguna cuenta tiene excepción: todas usan la política global. Para fijar una, en
+      <a href="{% url 'lista_usuarios' %}">Usuarios</a> usa el botón «Acceso» de la cuenta.</p>
+  {% endif %}
+
+  <h2 class="h5 mt-4">Expiración de la sesión</h2>
+  <p>La sesión se cierra tras <strong>{{ sesion_minutos }} minutos</strong> sin actividad. Este valor se define en la
+    variable de entorno <code>SESION_MINUTOS</code> del servidor (en Azure, en la configuración de App Service).</p>
+{% endblock %}

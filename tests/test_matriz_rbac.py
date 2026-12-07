@@ -69,6 +69,8 @@ MATRIZ = {
     "editar_usuario": ("GET", SOLO_ADMIN, "usuario"),
     "cambiar_estado_usuario": ("POST", SOLO_ADMIN, "usuario"),
     "asignar_contrasena": ("GET", SOLO_ADMIN, "usuario"),
+    "politica_acceso": ("GET", SOLO_ADMIN, None),
+    "politica_usuario": ("GET", SOLO_ADMIN, "usuario"),
     "recetas:lista": ("GET", SOLO_ADMIN, None),
     "recetas:crear": ("GET", SOLO_ADMIN, None),
     "recetas:editar": ("GET", SOLO_ADMIN, "receta"),

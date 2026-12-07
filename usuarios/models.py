@@ -1,11 +1,15 @@
 """Modelos del módulo de usuarios.
 
-Tablas (DER físico): rol, estado_usuario, usuario y token_recuperacion.
+Tablas (DER físico): rol, estado_usuario, usuario, token_recuperacion y politica_acceso.
 Cubre: RF-01 a RF-05 · RNF-01 · CU-01, CU-02 y CU-11.
 """
 
+from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.db import models
+from django.db.models import Q
+
+from .limites import INTENTOS_MAX, INTENTOS_MIN, MINUTOS_MAX, MINUTOS_MIN
 
 
 class Rol(models.Model):
@@ -97,9 +101,14 @@ class Usuario(AbstractBaseUser):
     rol = models.ForeignKey(Rol, on_delete=models.PROTECT, related_name="usuarios")
     estado = models.ForeignKey(EstadoUsuario, on_delete=models.PROTECT, related_name="usuarios")
 
-    # Protección contra fuerza bruta (RNF-01): 5 intentos fallidos -> bloqueo de 15 min.
+    # Protección contra fuerza bruta (RNF-01): al llegar al máximo de intentos fallidos, la cuenta
+    # se bloquea por unos minutos. Los valores salen de la política de acceso (PoliticaAcceso).
     intentos_fallidos = models.PositiveSmallIntegerField(default=0)
     bloqueado_hasta = models.DateTimeField(null=True, blank=True)
+
+    # Excepción individual a la política global, fijada por el Administrador. Vacío = usa la global.
+    max_intentos_propio = models.PositiveSmallIntegerField("intentos fallidos permitidos", null=True, blank=True)
+    minutos_bloqueo_propio = models.PositiveSmallIntegerField("minutos de bloqueo", null=True, blank=True)
 
     # SC-01: True cuando la contraseña la definió el Administrador. La persona debe cambiarla
     # antes de usar el sistema (así nadie más conoce su clave). Lo exige usuarios/middleware.py.
@@ -116,6 +125,19 @@ class Usuario(AbstractBaseUser):
         db_table = "usuario"
         verbose_name_plural = "usuarios"
         ordering = ["nombre_completo"]
+        constraints = [
+            # Los rangos se cumplen en la base aunque alguien escriba sin pasar por Django.
+            models.CheckConstraint(
+                condition=Q(max_intentos_propio__isnull=True)
+                | Q(max_intentos_propio__range=(INTENTOS_MIN, INTENTOS_MAX)),
+                name="ck_usuario_intentos_propio",
+            ),
+            models.CheckConstraint(
+                condition=Q(minutos_bloqueo_propio__isnull=True)
+                | Q(minutos_bloqueo_propio__range=(MINUTOS_MIN, MINUTOS_MAX)),
+                name="ck_usuario_minutos_propio",
+            ),
+        ]
 
     def __str__(self):
         return self.email
@@ -151,3 +173,50 @@ class TokenRecuperacion(models.Model):
 
     def __str__(self):
         return f"Token de {self.usuario} (expira {self.expira_en:%d-%m-%Y %H:%M})"
+
+
+class PoliticaAcceso(models.Model):
+    """Política GLOBAL de bloqueo por intentos fallidos (RNF-01), editable por el Administrador.
+
+    Es una tabla de una sola fila (id = 1, lo garantiza un CHECK). La primera vez que se necesita,
+    se crea con los valores de las variables de entorno ACCESO_MAX_INTENTOS y ACCESO_MINUTOS_BLOQUEO.
+    Cada usuario puede tener además una excepción propia (Usuario.max_intentos_propio, etc.).
+    """
+
+    FILA_UNICA = 1
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=FILA_UNICA, editable=False)
+    max_intentos_fallidos = models.PositiveSmallIntegerField("intentos fallidos permitidos")
+    minutos_bloqueo = models.PositiveSmallIntegerField("minutos de bloqueo")
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "politica_acceso"
+        verbose_name = "política de acceso"
+        verbose_name_plural = "política de acceso"
+        constraints = [
+            models.CheckConstraint(condition=Q(id=1), name="ck_politica_acceso_fila_unica"),
+            models.CheckConstraint(
+                condition=Q(max_intentos_fallidos__range=(INTENTOS_MIN, INTENTOS_MAX)),
+                name="ck_politica_acceso_intentos",
+            ),
+            models.CheckConstraint(
+                condition=Q(minutos_bloqueo__range=(MINUTOS_MIN, MINUTOS_MAX)),
+                name="ck_politica_acceso_minutos",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.max_intentos_fallidos} intentos · {self.minutos_bloqueo} min de bloqueo"
+
+    @classmethod
+    def vigente(cls):
+        """Devuelve la política global; si aún no existe, la crea con los valores del entorno."""
+        politica, _ = cls.objects.get_or_create(
+            pk=cls.FILA_UNICA,
+            defaults={
+                "max_intentos_fallidos": settings.ACCESO_MAX_INTENTOS,
+                "minutos_bloqueo": settings.ACCESO_MINUTOS_BLOQUEO,
+            },
+        )
+        return politica

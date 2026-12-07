@@ -13,6 +13,8 @@ Reglas:
 - Nadie puede desactivarse a sí mismo, y siempre debe quedar al menos un Administrador
   activo: así el sistema nunca queda sin quien lo administre.
 - Cada cambio queda en la bitácora de auditoría (RF-20), en la misma transacción.
+- Política de acceso (Robotic Systems): el Administrador fija los intentos fallidos permitidos y
+  los minutos de bloqueo, para todos (política global) o como excepción de una cuenta.
 """
 
 from django.db import transaction
@@ -20,9 +22,11 @@ from django.utils import timezone
 
 from auditoria.servicios import AccionAuditoria, instantanea, registrar
 
-from .models import EstadoUsuario, Rol, TokenRecuperacion, Usuario
+from .models import EstadoUsuario, PoliticaAcceso, Rol, TokenRecuperacion, Usuario
 
 CAMPOS_AUDITADOS = ["nombre_completo", "email", "rol", "estado"]
+CAMPOS_POLITICA = ["max_intentos_fallidos", "minutos_bloqueo"]
+CAMPOS_POLITICA_PROPIA = ["max_intentos_propio", "minutos_bloqueo_propio"]
 
 
 class OperacionNoPermitida(Exception):
@@ -142,4 +146,36 @@ def cambiar_contrasena_propia(usuario, nueva, request=None):
             despues={"contraseña": "cambiada por la propia persona"},
             request=request,
         )
+    return usuario
+
+
+def actualizar_politica_global(max_intentos, minutos_bloqueo, por, request=None):
+    """Cambia la política global. Rige desde el próximo intento fallido de cada cuenta.
+
+    Un bloqueo que ya está vigente mantiene su hora de término: no se alarga ni se acorta.
+    """
+    with transaction.atomic():
+        politica = PoliticaAcceso.vigente()
+        antes = instantanea(politica, CAMPOS_POLITICA)
+        politica.max_intentos_fallidos = max_intentos
+        politica.minutos_bloqueo = minutos_bloqueo
+        politica.save()
+        registrar(por, AccionAuditoria.MODIFICACION, "politica_acceso", politica.pk,
+                  antes=antes, despues=instantanea(politica, CAMPOS_POLITICA), request=request)
+    return politica
+
+
+def actualizar_politica_usuario(usuario, max_intentos, minutos_bloqueo, desbloquear, por, request=None):
+    """Fija (o quita, con None) la excepción de una cuenta y, si se pide, levanta su bloqueo vigente."""
+    campos = CAMPOS_POLITICA_PROPIA + (["intentos_fallidos", "bloqueado_hasta"] if desbloquear else [])
+    with transaction.atomic():
+        antes = instantanea(usuario, campos)
+        usuario.max_intentos_propio = max_intentos
+        usuario.minutos_bloqueo_propio = minutos_bloqueo
+        if desbloquear:
+            usuario.intentos_fallidos = 0
+            usuario.bloqueado_hasta = None
+        usuario.save(update_fields=campos)
+        registrar(por, AccionAuditoria.MODIFICACION, "usuario", usuario.pk,
+                  antes=antes, despues=instantanea(usuario, campos), request=request)
     return usuario

@@ -18,4 +18,7 @@ urlpatterns = [
     path("usuarios/<int:pk>/editar/", views.editar_usuario, name="editar_usuario"),
     path("usuarios/<int:pk>/estado/", views.cambiar_estado_usuario, name="cambiar_estado_usuario"),
     path("usuarios/<int:pk>/contrasena/", views.asignar_contrasena, name="asignar_contrasena"),
+    # Política de bloqueo por intentos fallidos (RNF-01 · Robotic Systems): global y por cuenta.
+    path("usuarios/politica-acceso/", views.politica_acceso, name="politica_acceso"),
+    path("usuarios/<int:pk>/acceso/", views.politica_usuario, name="politica_usuario"),
 ]

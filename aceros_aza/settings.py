@@ -13,7 +13,10 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
+
+from usuarios.limites import INTENTOS_MAX, INTENTOS_MIN, MINUTOS_MAX, MINUTOS_MIN, SESION_MAX, SESION_MIN
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -26,6 +29,22 @@ TEMPLATES_DIR = os.path.join(BASE_DIR, 'templates')
 # Si se elige un archivo a propósito, sus valores mandan (override): la terminal de VS Code
 # ya trae cargado el .env (python.terminal.useEnvFile) y, sin esto, sus DB_* ganarían.
 load_dotenv(BASE_DIR / os.environ.get("ARCHIVO_ENV", ".env"), override="ARCHIVO_ENV" in os.environ)
+
+
+def entero_de_entorno(nombre, por_defecto, minimo, maximo):
+    """Lee un número entero de una variable de entorno y verifica que esté en el rango permitido.
+
+    Un valor mal escrito o fuera de rango detiene el arranque con un mensaje claro:
+    es mejor que la aplicación no parta a que funcione con una política de seguridad equivocada.
+    """
+    texto = os.environ.get(nombre, str(por_defecto))
+    try:
+        valor = int(texto)
+    except ValueError:
+        raise ImproperlyConfigured(f"{nombre}={texto!r} no es un número entero.") from None
+    if not minimo <= valor <= maximo:
+        raise ImproperlyConfigured(f"{nombre}={valor} está fuera del rango permitido ({minimo} a {maximo}).")
+    return valor
 
 
 # Quick-start development settings - unsuitable for production
@@ -185,10 +204,17 @@ DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "no-responder@aceros-a
 
    # --- Acceso y sesión ---
 LOGIN_URL = "login"                 # a dónde envía @login_required a quien no ha iniciado sesión
-SESSION_COOKIE_AGE = 30 * 60        # la sesión expira tras 30 min sin actividad (supuesto: ES2 dice "configurable")
+# Minutos de inactividad antes de que la sesión expire (Robotic Systems: configurable sin tocar el código).
+SESION_MINUTOS = entero_de_entorno("SESION_MINUTOS", 30, SESION_MIN, SESION_MAX)
+SESSION_COOKIE_AGE = SESION_MINUTOS * 60
 SESSION_SAVE_EVERY_REQUEST = True   # cada petición renueva el plazo: expiración por inactividad
 SESSION_COOKIE_SECURE = not DEBUG   # la cookie solo viaja por HTTPS fuera de desarrollo
 CSRF_COOKIE_SECURE = not DEBUG
+
+# Valores iniciales de la política de bloqueo por intentos fallidos (RNF-01). Se usan la primera vez
+# que se crea la política global; desde ahí el Administrador la cambia en «Política de acceso».
+ACCESO_MAX_INTENTOS = entero_de_entorno("ACCESO_MAX_INTENTOS", 5, INTENTOS_MIN, INTENTOS_MAX)
+ACCESO_MINUTOS_BLOQUEO = entero_de_entorno("ACCESO_MINUTOS_BLOQUEO", 15, MINUTOS_MIN, MINUTOS_MAX)
 
 # --- HTTPS en producción (ES2 §6.1, RNF-02) ---
 # HTTPS=True solo en el servidor (Azure App Service). En desarrollo y en las pruebas no hay HTTPS.

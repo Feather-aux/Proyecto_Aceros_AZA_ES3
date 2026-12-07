@@ -10,6 +10,7 @@ from django.contrib.auth import password_validation
 from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.db import models
 
+from .limites import INTENTOS_MAX, INTENTOS_MIN, MINUTOS_MAX, MINUTOS_MIN
 from .models import EstadoUsuario, Rol, Usuario
 from .servicios import autenticar
 
@@ -218,3 +219,44 @@ class FiltroUsuarios(forms.Form):
             usuarios = usuarios.filter(estado=datos["estado"])
         return usuarios
 
+
+# ---------- Política de acceso (RNF-01 · retroalimentación de Robotic Systems) ----------
+
+def _campo_intentos(requerido, ayuda):
+    return forms.IntegerField(
+        label="Intentos fallidos permitidos", required=requerido, help_text=ayuda,
+        min_value=INTENTOS_MIN, max_value=INTENTOS_MAX,
+        widget=forms.NumberInput(attrs={"class": "form-control"}),
+    )
+
+
+def _campo_minutos(requerido, ayuda):
+    return forms.IntegerField(
+        label="Minutos de bloqueo", required=requerido, help_text=ayuda,
+        min_value=MINUTOS_MIN, max_value=MINUTOS_MAX,
+        widget=forms.NumberInput(attrs={"class": "form-control"}),
+    )
+
+
+class FormularioPoliticaGlobal(forms.Form):
+    """La política que se aplica a todas las cuentas que no tienen una excepción propia."""
+
+    max_intentos = _campo_intentos(True, f"Entre {INTENTOS_MIN} y {INTENTOS_MAX}. "
+                                         "Al llegar a este número, la cuenta se bloquea.")
+    minutos_bloqueo = _campo_minutos(True, f"Entre {MINUTOS_MIN} y {MINUTOS_MAX} (24 horas).")
+
+
+class FormularioPoliticaUsuario(forms.Form):
+    """Excepción de una cuenta. Un campo vacío significa «usar el valor de la política global»."""
+
+    max_intentos = _campo_intentos(False, f"Entre {INTENTOS_MIN} y {INTENTOS_MAX}. Vacío: usa la política global.")
+    minutos_bloqueo = _campo_minutos(False, f"Entre {MINUTOS_MIN} y {MINUTOS_MAX}. Vacío: usa la política global.")
+    desbloquear = forms.BooleanField(
+        label="Levantar ahora el bloqueo vigente", required=False,
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
+
+    def __init__(self, *args, bloqueada=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not bloqueada:
+            del self.fields["desbloquear"]  # solo se ofrece si la cuenta está bloqueada ahora

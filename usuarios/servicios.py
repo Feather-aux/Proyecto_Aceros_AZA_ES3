@@ -1,7 +1,10 @@
 """Reglas de acceso del módulo usuarios: autenticación y bloqueo por intentos fallidos.
 
 Cubre: CU-01 (flujos alternativos 1 y 2) · RF-01 · RNF-01 · HU01 · CP-02 y CP-03.
-Política (ES2 §6.1): 5 intentos fallidos consecutivos bloquean la cuenta por 15 minutos.
+Política (ES2 §6.1): N intentos fallidos consecutivos bloquean la cuenta por M minutos.
+N y M ya no están fijos en el código (retroalimentación de Robotic Systems): salen de la
+excepción propia del usuario o, si no tiene, de la política global (PoliticaAcceso), que el
+Administrador edita y que parte con las variables ACCESO_MAX_INTENTOS y ACCESO_MINUTOS_BLOQUEO.
 
 Las vistas no contienen estas reglas: solo llaman a `autenticar()` y muestran el resultado.
 """
@@ -13,10 +16,28 @@ from datetime import timedelta
 from django.contrib.auth import authenticate
 from django.utils import timezone
 
-from .models import Usuario
+from .models import PoliticaAcceso, Usuario
 
-MAX_INTENTOS_FALLIDOS = 5
-MINUTOS_BLOQUEO = 15
+
+@dataclass(frozen=True)
+class Politica:
+    """Los dos valores que se aplican a una cuenta y de dónde salieron (para mostrarlo en pantalla)."""
+
+    max_intentos: int
+    minutos_bloqueo: int
+    propia: bool = False  # True si al menos uno de los valores es una excepción individual
+
+
+def politica_de(usuario):
+    """Política que se aplica a `usuario`: cada valor propio manda; el que falte sale de la global."""
+    general = PoliticaAcceso.vigente()
+    max_intentos = usuario.max_intentos_propio
+    minutos = usuario.minutos_bloqueo_propio
+    return Politica(
+        max_intentos=max_intentos if max_intentos is not None else general.max_intentos_fallidos,
+        minutos_bloqueo=minutos if minutos is not None else general.minutos_bloqueo,
+        propia=max_intentos is not None or minutos is not None,
+    )
 
 
 @dataclass
@@ -49,15 +70,16 @@ def minutos_restantes(usuario, ahora):
 
 
 def _registrar_fallo(usuario, ahora):
-    """Suma un intento fallido y bloquea la cuenta si se llegó al máximo."""
+    """Suma un intento fallido y bloquea la cuenta si se llegó al máximo de SU política."""
     if usuario.bloqueado_hasta is not None and usuario.bloqueado_hasta <= ahora:
         # Un bloqueo anterior ya venció: se parte de cero.
         usuario.intentos_fallidos = 0
         usuario.bloqueado_hasta = None
 
+    politica = politica_de(usuario)
     usuario.intentos_fallidos += 1
-    if usuario.intentos_fallidos >= MAX_INTENTOS_FALLIDOS:
-        usuario.bloqueado_hasta = ahora + timedelta(minutes=MINUTOS_BLOQUEO)
+    if usuario.intentos_fallidos >= politica.max_intentos:
+        usuario.bloqueado_hasta = ahora + timedelta(minutes=politica.minutos_bloqueo)
     usuario.save(update_fields=["intentos_fallidos", "bloqueado_hasta"])
 
 
