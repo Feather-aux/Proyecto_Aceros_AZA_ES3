@@ -7,6 +7,30 @@ on:
   workflow_dispatch:   # permite ejecutarlo a mano desde la pestaña Actions
 
 jobs:
+  # Secretos en el historial (observación 8 del docente): revisa TODOS los commits, no solo el último,
+  # con las reglas de .gitleaks.toml. Corre en paralelo con «calidad» y no necesita PostgreSQL.
+  secretos:
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: "8.28.0"
+      # Huella SHA-256 publicada por gitleaks para esa versión: si el archivo descargado no calza, se detiene.
+      GITLEAKS_SHA256: a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb
+    steps:
+      - name: Descargar el código con todo su historial
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Instalar gitleaks (versión fija y verificada)
+        run: |
+          curl -sSfL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+
+      - name: Buscar secretos (gitleaks)
+        run: ./gitleaks git --redact --verbose --exit-code 1 .
+
   calidad:
     runs-on: ubuntu-latest
 
