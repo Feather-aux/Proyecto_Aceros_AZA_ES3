@@ -1,6 +1,10 @@
 """Formularios de los módulos 11 y 12 (período e indicadores, comparación de recetas)."""
 
+import calendar
+from datetime import date
+
 from django import forms
+from django.utils import timezone
 
 from recetas.models import Receta
 from usuarios.models import Rol, Usuario
@@ -74,3 +78,30 @@ class CompararOperadoresForm(PeriodoForm):
         if not MIN_RECETAS <= len(operadores) <= MAX_RECETAS:
             raise forms.ValidationError(f"Elige entre {MIN_RECETAS} y {MAX_RECETAS} operadores.")
         return operadores
+
+
+class MesForm(forms.Form):
+    """HU16: mes de «Mis indicadores». Vacío = el mes actual."""
+
+    mes = forms.CharField(
+        label="Mes", required=False,
+        widget=forms.DateInput(attrs={"type": "month", "class": "form-control"}),
+    )
+
+    def clean_mes(self):
+        texto = self.cleaned_data.get("mes") or ""
+        if not texto:
+            hoy = timezone.localdate()
+            return date(hoy.year, hoy.month, 1)
+        try:
+            anio, mes = (int(parte) for parte in texto.split("-"))
+            primero = date(anio, mes, 1)
+        except ValueError:
+            raise forms.ValidationError("Elige un mes válido.") from None
+        if primero > timezone.localdate():
+            raise forms.ValidationError("El mes no puede ser futuro.")
+        return primero
+
+    @staticmethod
+    def ultimo_dia(primero):
+        return date(primero.year, primero.month, calendar.monthrange(primero.year, primero.month)[1])

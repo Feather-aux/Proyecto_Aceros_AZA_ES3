@@ -23,6 +23,7 @@ class AccionAuditoria(models.Model):
     CIERRE = "Cierre"
     ELIMINACION = "Eliminación"
     EXPORTACION = "Exportación"  # SC-01: datos que salen del sistema (CSV/PDF)
+    CONSULTA = "Consulta"        # HU16 · RNF-14: consulta de indicadores por operador (datos personales)
 
     id = models.SmallAutoField(primary_key=True)
     nombre = models.CharField(max_length=40, unique=True)

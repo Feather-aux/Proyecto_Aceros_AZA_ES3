@@ -1,0 +1,57 @@
+{% extends "layout/app.html" %}
+
+{% block titulo %}Mis indicadores · Aceros AZA{% endblock %}
+
+{% block pagina %}
+<h1 class="h3 mb-1">Mis indicadores</h1>
+<p class="text-muted">
+  Tus resultados del turno en curso y del mes, calculados solo con las inspecciones atribuidas a ti (HU16).
+  Tasa de aprobación = aprobadas / (aprobadas + rechazadas).
+</p>
+
+{# ---------- Turno en curso ---------- #}
+<section class="card shadow-sm mb-4" aria-labelledby="titulo-turno">
+  <div class="card-header bg-white"><h2 class="h5 mb-0" id="titulo-turno">Turno en curso</h2></div>
+  <div class="card-body">
+    {% if turno %}
+      <p class="mb-3">Lote <strong>{{ turno.lote }}</strong> · a cargo desde las {{ turno.inicio|date:"H:i" }}
+        ({{ turno.horas|floatformat:1 }} h).</p>
+      {% include "inspecciones/_mis_cifras.html" with fila=turno %}
+    {% else %}
+      <p class="text-muted mb-0">No tienes un turno en curso. Puedes tomarlo desde
+        <a href="{% url 'monitoreo:en_curso' %}">Monitoreo en curso</a>.</p>
+    {% endif %}
+  </div>
+</section>
+
+{# ---------- Mes ---------- #}
+<section class="card shadow-sm mb-4" aria-labelledby="titulo-mes">
+  <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h2 class="h5 mb-0" id="titulo-mes">{% if mes %}Mes de {{ mes|date:"F Y" }}{% else %}Mes{% endif %}</h2>
+    <form method="get" class="d-flex gap-2 align-items-center" novalidate>
+      <label class="form-label mb-0 small" for="{{ formulario.mes.id_for_label }}">{{ formulario.mes.label }}</label>
+      <input type="month" name="mes" id="{{ formulario.mes.id_for_label }}" class="form-control form-control-sm"
+             value="{% if mes %}{{ mes|date:'Y-m' }}{% else %}{{ formulario.mes.value|default:'' }}{% endif %}" max="{{ mes_maximo }}">
+      <button type="submit" class="btn btn-primary btn-sm">Ver</button>
+    </form>
+  </div>
+  <div class="card-body">
+    {% if formulario.mes.errors %}
+      <div class="alert alert-danger" role="alert">{{ formulario.mes.errors|join:" " }}</div>
+    {% elif del_mes %}
+      <p class="mb-3">{{ del_mes.horas|floatformat:1 }} h a cargo en el mes.</p>
+      {% include "inspecciones/_mis_cifras.html" with fila=del_mes %}
+      <dl class="row small mt-3 mb-0">
+        <dt class="col-sm-5">Rango probable de tu tasa</dt>
+        <dd class="col-sm-7">{{ del_mes.rango_texto }}
+          {% if not del_mes.suficiente %}<span class="badge text-bg-secondary ms-1">Muestra insuficiente (menos de {{ muestra_minima }})</span>{% endif %}</dd>
+        <dt class="col-sm-5">Tasa esperada según tus recetas</dt>
+        <dd class="col-sm-7">{{ del_mes.esperada_texto }} · diferencia {{ del_mes.diferencia_texto }}</dd>
+      </dl>
+    {% endif %}
+  </div>
+</section>
+
+<p class="small text-muted">Indicador de proceso. La tasa depende también de la receta, la materia prima y el equipo;
+  úsese junto con la tasa esperada y el rango probable.</p>
+{% endblock %}

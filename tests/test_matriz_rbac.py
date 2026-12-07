@@ -58,6 +58,7 @@ MATRIZ = {
     "reportes:trazabilidad": ("GET", SUPERVISION, None),
     "reportes:trazabilidad_lote": ("GET", SUPERVISION, "lote"),
     "reportes:indicadores": ("GET", SUPERVISION, None),
+    "reportes:mis_indicadores": ("GET", {OPE}, None),  # HU16: el Operador ve solo lo suyo
     "reportes:comparar": ("GET", SUPERVISION, None),
     "reportes:comparar_operadores": ("GET", SUPERVISION, None),
     "reportes:exportar_csv": ("GET", SUPERVISION, None),

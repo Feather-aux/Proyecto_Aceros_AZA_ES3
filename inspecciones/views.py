@@ -20,7 +20,8 @@ from django.views.decorators.http import require_GET
 from auditoria.servicios import AccionAuditoria, registrar
 from monitoreo import selectores
 from monitoreo.forms import FiltroHistorialForm
-from monitoreo.turnos import turno_actual
+from monitoreo.turnos import turno_actual, turno_en_curso
+from usuarios.models import Rol
 from usuarios.permisos import SUPERVISION, rol_requerido
 
 from .consultas import (
@@ -28,11 +29,12 @@ from .consultas import (
     MOSTRAR_OPCIONES,
     MOSTRAR_TODO,
     MUESTRA_MINIMA,
+    IndicadoresDelOperador,
     IndicadorService,
     TrazabilidadService,
 )
 from .exportacion import escribir_csv, escribir_csv_operadores, generar_pdf
-from .forms import CompararForm, CompararOperadoresForm, PeriodoForm
+from .forms import CompararForm, CompararOperadoresForm, MesForm, PeriodoForm
 
 logger = logging.getLogger("inspecciones.exportaciones")
 
@@ -134,6 +136,21 @@ def _registrar_exportacion(request, formato, filas, filtros, entidad="inspeccion
               despues={"formato": formato, "filas": filas, "filtros": filtros}, request=request)
 
 
+def _registrar_consulta_de_operadores(request, consulta, desde, hasta, operadores=None):
+    """HU16 · RNF-14: los indicadores por operador son datos personales; cada consulta queda auditada.
+
+    Se guarda quién consultó, qué pantalla, el período y (en la comparación) a quiénes comparó.
+    """
+    detalle = {
+        "consulta": consulta,
+        "desde": f"{desde:%d-%m-%Y}" if desde else "inicio del historial",
+        "hasta": f"{hasta:%d-%m-%Y}" if hasta else "hoy",
+    }
+    if operadores is not None:
+        detalle["operadores"] = ", ".join(o.nombre_completo for o in operadores)
+    registrar(request.user, AccionAuditoria.CONSULTA, "operador", despues=detalle, request=request)
+
+
 def _nombre_archivo(extension):
     return f"historial_inspecciones_{timezone.localtime():%Y%m%d_%H%M}.{extension}"
 
@@ -207,6 +224,8 @@ def indicadores(request):
         "qs": request.GET.urlencode(),
         "hay_datos": True,
     })
+    # La página incluye la tabla «Por operador» (datos personales): la consulta queda en la auditoría.
+    _registrar_consulta_de_operadores(request, "Indicadores por operador", desde, hasta)
     return render(request, "inspecciones/indicadores.html", contexto)
 
 
@@ -239,6 +258,8 @@ def comparar_operadores(request):
     if formulario.is_bound and formulario.is_valid():
         datos = formulario.cleaned_data
         filas = IndicadorService.por_operador(datos["desde"], datos["hasta"], operadores=datos["operadores"])
+        _registrar_consulta_de_operadores(request, "Comparación de operadores", datos["desde"], datos["hasta"],
+                                          operadores=datos["operadores"])
         contexto.update({
             "filas": filas,
             "grafico": {  # lo lee static/js/comparar_operadores.js con json_script
@@ -276,3 +297,28 @@ def comparar(request):
                 IndicadorService.evolucion(datos["desde"], datos["hasta"], recetas=datos["recetas"])),
         })
     return render(request, "inspecciones/comparar.html", contexto)
+
+
+# ---------------------------------------------------------------------------
+# Mis indicadores (HU16 · observación 11): el Operador ve solo lo suyo
+# ---------------------------------------------------------------------------
+
+@rol_requerido(Rol.OPERADOR)
+def mis_indicadores(request):
+    """Indicadores del Operador que consulta: su turno en curso y el mes elegido (por defecto, el actual).
+
+    No recibe el id de nadie: siempre muestra los de request.user, así nadie ve los de otra persona.
+    No se audita: es la persona viendo sus propios datos (RNF-14 audita las consultas sobre otros).
+    """
+    formulario = MesForm(request.GET)  # siempre ligado: sin «mes» vale el mes actual
+    turno = turno_en_curso(request.user)
+    contexto = {"formulario": formulario, "muestra_minima": MUESTRA_MINIMA,
+                "mes_maximo": f"{timezone.localdate():%Y-%m}",
+                "turno": IndicadoresDelOperador.del_turno(turno) if turno else None}
+    if formulario.is_valid():
+        primero = formulario.cleaned_data["mes"]
+        contexto.update({
+            "mes": primero,
+            "del_mes": IndicadoresDelOperador.del_periodo(request.user, primero, MesForm.ultimo_dia(primero)),
+        })
+    return render(request, "inspecciones/mis_indicadores.html", contexto)
