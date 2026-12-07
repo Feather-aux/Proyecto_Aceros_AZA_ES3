@@ -4,16 +4,19 @@ Las vistas son delgadas: reciben la petición, usan el formulario y responden.
 Las reglas viven en servicios.py, recuperacion.py y gestion.py.
 """
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from . import gestion, recuperacion
+from . import gestion, recuperacion, servicios
 from .forms import (
     FiltroUsuarios,
     FormularioAsignarContrasena,
@@ -22,9 +25,11 @@ from .forms import (
     FormularioLogin,
     FormularioNuevaContrasena,
     FormularioNuevoUsuario,
+    FormularioPoliticaGlobal,
+    FormularioPoliticaUsuario,
     FormularioSolicitudRecuperacion,
 )
-from .models import Usuario
+from .models import PoliticaAcceso, Usuario
 from .permisos import SOLO_ADMINISTRADOR, rol_requerido
 
 USUARIOS_POR_PAGINA = 25
@@ -130,7 +135,8 @@ def lista_usuarios(request):
     if filtro.is_valid():
         usuarios = filtro.filtrar(usuarios)
     pagina = Paginator(usuarios, USUARIOS_POR_PAGINA).get_page(request.GET.get("pagina"))
-    return render(request, "usuarios/gestion/lista.html", {"filtro": filtro, "pagina": pagina})
+    return render(request, "usuarios/gestion/lista.html",
+                  {"filtro": filtro, "pagina": pagina, "ahora": timezone.now()})
 
 
 @rol_requerido(*SOLO_ADMINISTRADOR)
@@ -214,6 +220,58 @@ def asignar_contrasena(request, pk):
     return render(request, "usuarios/gestion/contrasena.html", {"formulario": formulario, "usuario_editado": usuario})
 
 
+
+
+@rol_requerido(*SOLO_ADMINISTRADOR)
+def politica_acceso(request):
+    """Política global de bloqueo por intentos fallidos, y la lista de cuentas con excepción propia."""
+    politica = PoliticaAcceso.vigente()
+    if request.method == "POST":
+        formulario = FormularioPoliticaGlobal(request.POST)
+        if formulario.is_valid():
+            gestion.actualizar_politica_global(
+                formulario.cleaned_data["max_intentos"], formulario.cleaned_data["minutos_bloqueo"],
+                por=request.user, request=request,
+            )
+            messages.success(request, "Se guardó la política de acceso. Rige desde el próximo intento fallido.")
+            return redirect("politica_acceso")
+    else:
+        formulario = FormularioPoliticaGlobal(
+            initial={"max_intentos": politica.max_intentos_fallidos, "minutos_bloqueo": politica.minutos_bloqueo},
+        )
+    excepciones = Usuario.objects.filter(
+        Q(max_intentos_propio__isnull=False) | Q(minutos_bloqueo_propio__isnull=False),
+    )
+    return render(request, "usuarios/gestion/politica_acceso.html", {
+        "formulario": formulario, "politica": politica, "excepciones": excepciones,
+        "sesion_minutos": settings.SESION_MINUTOS,
+    })
+
+
+@rol_requerido(*SOLO_ADMINISTRADOR)
+def politica_usuario(request, pk):
+    """Excepción de una cuenta a la política global; también permite levantar su bloqueo vigente."""
+    usuario = get_object_or_404(Usuario, pk=pk)
+    bloqueada = servicios.esta_bloqueado(usuario, timezone.now())
+    if request.method == "POST":
+        formulario = FormularioPoliticaUsuario(request.POST, bloqueada=bloqueada)
+        if formulario.is_valid():
+            datos = formulario.cleaned_data
+            gestion.actualizar_politica_usuario(
+                usuario, datos["max_intentos"], datos["minutos_bloqueo"], datos.get("desbloquear", False),
+                por=request.user, request=request,
+            )
+            messages.success(request, f"Se guardó la política de acceso de {usuario.email}.")
+            return redirect("lista_usuarios")
+    else:
+        formulario = FormularioPoliticaUsuario(
+            initial={"max_intentos": usuario.max_intentos_propio, "minutos_bloqueo": usuario.minutos_bloqueo_propio},
+            bloqueada=bloqueada,
+        )
+    return render(request, "usuarios/gestion/politica_usuario.html", {
+        "formulario": formulario, "usuario_editado": usuario, "bloqueada": bloqueada,
+        "politica_global": PoliticaAcceso.vigente(), "politica": servicios.politica_de(usuario),
+    })
 
 
 @login_required

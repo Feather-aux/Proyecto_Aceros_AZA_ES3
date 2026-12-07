@@ -18,7 +18,7 @@ Quién puede usar cada parte del sistema. Completa la matriz de ES2 §6.2 (que n
 | Dashboard de indicadores y comparaciones (CU-06, CU-07, CU-18) | `reportes:indicadores`, `reportes:comparar`, `reportes:comparar_operadores` | No | Sí | Sí | No |
 | Exportar reportes (CU-09) | `reportes:exportar_csv`, `reportes:exportar_pdf`, `reportes:exportar_operadores_csv` | No | Sí | Sí | No |
 | Configurar umbral de alerta (CU-12) | `alertas:umbral` | No | Sí | Sí | No |
-| Gestionar usuarios (CU-11) | `lista_usuarios`, `crear_usuario`, `editar_usuario`, `cambiar_estado_usuario`, `asignar_contrasena` | No | No | Sí | No |
+| Gestionar usuarios (CU-11) | `lista_usuarios`, `crear_usuario`, `editar_usuario`, `cambiar_estado_usuario`, `asignar_contrasena`, `politica_acceso`, `politica_usuario` | No | No | Sí | No |
 | Gestionar recetas (CU-10) | `recetas:*` | No | No | Sí | No |
 | Gestionar lotes y batches (CU-14) | `produccion:lista`, `crear`, `detalle`, `cerrar`, `eliminar` | No | No | Sí | No |
 | Consultar auditoría (RF-20) | `auditoria:lista` | No | No | Sí | No |

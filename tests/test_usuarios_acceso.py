@@ -7,15 +7,21 @@ El paso del tiempo se simula pasando `ahora` a `autenticar()`: así no hay que e
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from django.conf import settings
 
 from usuarios.models import EstadoUsuario, Usuario
-from usuarios.servicios import MAX_INTENTOS_FALLIDOS, MINUTOS_BLOQUEO, autenticar
+from usuarios.servicios import autenticar
 
 pytestmark = pytest.mark.django_db
 
 CLAVE = "Zx9qLm2vTb"
 EMAIL = "ana@aza.cl"
 AHORA = datetime(2026, 11, 3, 12, 0, tzinfo=UTC)  # instante fijo: pruebas predecibles
+
+# La política global parte con los valores del entorno (por defecto 5 intentos y 15 minutos).
+# Los cambios del Administrador y las excepciones por cuenta se prueban en test_politica_acceso.py.
+MAX_INTENTOS_FALLIDOS = settings.ACCESO_MAX_INTENTOS
+MINUTOS_BLOQUEO = settings.ACCESO_MINUTOS_BLOQUEO
 
 
 def crear_usuario(**extra):

@@ -1,0 +1,33 @@
+{% extends "layout/app.html" %}
+
+{% block titulo %}Política de acceso de la cuenta · Aceros AZA{% endblock %}
+
+{% block ancho %} style="max-width: 36rem;"{% endblock %}
+
+{% block pagina %}
+  <h1 class="h3">Política de acceso de la cuenta</h1>
+  <p class="text-muted">Cuenta: <strong>{{ usuario_editado.nombre_completo }}</strong> ({{ usuario_editado.email }}, {{ usuario_editado.rol }}).
+    Deja un campo vacío para usar el valor de la
+    <a href="{% url 'politica_acceso' %}">política global</a>: {{ politica_global.max_intentos_fallidos }} intentos y
+    {{ politica_global.minutos_bloqueo }} minutos de bloqueo.</p>
+
+  <div class="alert {% if bloqueada %}alert-warning{% else %}alert-light border{% endif %}" role="status">
+    Hoy se le aplican <strong>{{ politica.max_intentos }} intentos</strong> y
+    <strong>{{ politica.minutos_bloqueo }} minutos</strong> de bloqueo{% if politica.propia %} (con excepción propia){% endif %}.
+    Lleva {{ usuario_editado.intentos_fallidos }} intento(s) fallido(s) seguidos.
+    {% if bloqueada %}<br><strong>La cuenta está bloqueada hasta las {{ usuario_editado.bloqueado_hasta|date:"H:i" }}.</strong>{% endif %}
+  </div>
+
+  {% if formulario.non_field_errors %}
+    <div class="alert alert-danger" role="alert">{{ formulario.non_field_errors|join:" " }}</div>
+  {% endif %}
+
+  <form method="post" novalidate class="card card-body">
+    {% csrf_token %}
+    {% include "usuarios/gestion/_campos.html" %}
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-success">Guardar</button>
+      <a class="btn btn-outline-secondary" href="{% url 'lista_usuarios' %}">Cancelar</a>
+    </div>
+  </form>
+{% endblock %}
