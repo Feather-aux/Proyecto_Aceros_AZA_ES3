@@ -1,0 +1,55 @@
+# Despliegue continuo en Azure App Service (módulo final M12).
+# Corre solo cuando el CI terminó en verde sobre main: lo que no pasa las pruebas no llega a producción.
+# También se puede lanzar a mano desde la pestaña Actions («Run workflow»).
+#
+# Configuración (una vez, en GitHub → Settings → Secrets and variables → Actions):
+#   - Variable AZURE_WEBAPP_NAME: nombre de la aplicación en Azure (p. ej. aceros-aza).
+#   - Secreto AZURE_WEBAPP_PUBLISH_PROFILE: el «perfil de publicación» descargado desde el portal.
+# Mientras la variable no exista, el trabajo se salta (no queda en rojo).
+name: Despliegue
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: despliegue-produccion
+  cancel-in-progress: false   # un despliegue a la vez, sin cortar uno a medias
+
+jobs:
+  azure:
+    if: >-
+      vars.AZURE_WEBAPP_NAME != '' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    environment:
+      name: produccion
+      url: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
+    steps:
+      - name: Descargar exactamente el commit que pasó el CI
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Empaquetar la aplicación (sin pruebas, documentos ni historial)
+        run: zip -qr aplicacion.zip . -x '.git/*' '.github/*' 'tests/*' 'carga/*' 'docs/*' '*.md'
+
+      - name: Publicar en App Service (Azure compila e instala requirements.txt)
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: aplicacion.zip
+
+      - name: Comprobar que la aplicación responde (/salud/)
+        run: |
+          for intento in $(seq 1 30); do
+            codigo=$(curl -s -o /dev/null -w "%{http_code}" "https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net/salud/") || true
+            echo "Intento $intento: $codigo"
+            [ "$codigo" = "200" ] && exit 0
+            sleep 10
+          done
+          echo "La aplicación no respondió 200 en /salud/ tras 5 minutos" && exit 1

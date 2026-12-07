@@ -1,6 +1,6 @@
 # Dependencias solo para las pruebas de punta a punta (tests/e2e). No van a producción.
 #   pip install -r requirements-e2e.txt
 #   python -m playwright install chromium
--r requirements.txt
+-r requirements-dev.txt
 pytest-playwright==0.10.0
 playwright==1.65.3

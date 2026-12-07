@@ -14,6 +14,7 @@ Equipo: Gustavo Quezada, Tomás Zúñiga y Miguel Celis.
 - [Sistema de captura (simulador)](#sistema-de-captura-simulador)
 - [Pruebas y calidad](#pruebas-y-calidad)
 - [Base de datos en Azure](#base-de-datos-en-azure)
+- [Despliegue en Azure App Service](#despliegue-en-azure-app-service)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Documentación](#documentación)
 - [Flujo de trabajo con Git](#flujo-de-trabajo-con-git)
@@ -43,7 +44,7 @@ git clone https://github.com/Feather-aux/Proyecto_Aceros_AZA_ES3.git
 cd Proyecto_Aceros_AZA_ES3
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # la aplicación + herramientas de desarrollo y pruebas
 ```
 
 1. En PostgreSQL, crea la base (por ejemplo `aceros_aza`) y un usuario dueño de ella.
@@ -96,7 +97,7 @@ Contrato de la API: [`docs/api_ingesta.md`](docs/api_ingesta.md) · Manual del s
 python -m pytest -q        # nunca en una terminal con ARCHIVO_ENV activo
 ruff check .
 bandit -c pyproject.toml -r . -q
-pip-audit -r requirements.txt
+pip-audit -r requirements-dev.txt
 python manage.py makemigrations --check --dry-run
 ```
 
@@ -122,6 +123,20 @@ Azure Database for PostgreSQL – servidor flexible (B1ms), con `BTREE_GIST` en 
 $env:ARCHIVO_ENV = ".env.nube"
 python manage.py migrate
 ```
+
+## Despliegue en Azure App Service
+
+La aplicación se publica sola en App Service (Linux, Python 3.13, plan B1) cada vez que el CI de `main` termina
+en verde (workflow [`despliegue.yml`](.github/workflows/despliegue.yml)). Al arrancar, [`startup.sh`](startup.sh)
+aplica las migraciones e inicia Gunicorn; WhiteNoise entrega los archivos estáticos. La puesta en marcha paso a
+paso está en [`docs/despliegue_azure.md`](docs/despliegue_azure.md).
+
+| Archivo | Para qué |
+|---|---|
+| `requirements.txt` | Lo que instala Azure: solo la aplicación |
+| `requirements-dev.txt` | Desarrollo y CI: la aplicación más pytest, ruff, bandit y pip-audit |
+| `requirements-e2e.txt` | Pruebas de punta a punta (Playwright) |
+| `requirements-carga.txt` | Pruebas de carga (Locust, ver [`docs/carga.md`](docs/carga.md)) |
 
 ## Estructura del proyecto
 

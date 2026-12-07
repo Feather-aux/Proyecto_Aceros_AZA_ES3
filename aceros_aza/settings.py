@@ -57,6 +57,14 @@ SECRET_KEY = os.environ["SECRET_KEY"]
 DEBUG = os.environ.get("DEBUG", "False") == "True"
 
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+# Orígenes que pueden enviar formularios por HTTPS (Django compara el encabezado Origin con esta lista).
+CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if o]
+
+# Azure App Service define WEBSITE_HOSTNAME (p. ej. aceros-aza.azurewebsites.net): se acepta solo,
+# así no hay que repetir el nombre del sitio en ALLOWED_HOSTS y CSRF_TRUSTED_ORIGINS.
+if os.environ.get("WEBSITE_HOSTNAME"):
+    ALLOWED_HOSTS.append(os.environ["WEBSITE_HOSTNAME"])
+    CSRF_TRUSTED_ORIGINS.append(f"https://{os.environ['WEBSITE_HOSTNAME']}")
 
 
 # Application definition
@@ -83,6 +91,8 @@ AUTH_USER_MODEL = "usuarios.Usuario"
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # WhiteNoise entrega los archivos estáticos (CSS, JS, Chart.js) desde la misma aplicación en Azure.
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -171,6 +181,24 @@ USE_TZ = True
 STATIC_URL = 'static/'
 
 STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
+# Donde collectstatic junta los estáticos para producción (Azure lo ejecuta al compilar).
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    # Comprime los archivos (gzip y brotli) para que la página cargue más rápido en la planta.
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
+
+# Registro de la aplicación: todo a la consola, que en Azure es el «Log stream» de App Service.
+# Así se ven, por ejemplo, las fallas del correo de recuperación (usuarios.recuperacion).
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"simple": {"format": "{asctime} {levelname} {name}: {message}", "style": "{"}},
+    "handlers": {"consola": {"class": "logging.StreamHandler", "formatter": "simple"}},
+    "root": {"handlers": ["consola"], "level": "INFO"},
+    "loggers": {"django": {"handlers": ["consola"], "level": "INFO", "propagate": False}},
+}
 
 
 # Email
