@@ -1,0 +1,16 @@
+# Hallazgos de gitleaks ya revisados por el equipo (observación 8 del docente, ES3).
+# Cada línea es la huella de UN hallazgo en UN commit: si el mismo secreto aparece en otro commit,
+# el CI lo vuelve a marcar. Agregar una línea aquí exige explicar por qué no es un riesgo.
+
+# Commit 7ded97d (19-11-2026): .env.nube se subió por error con la clave de la base de Azure.
+# Se sacó del repositorio en 07c4dfa y la contraseña se cambió en Azure ese mismo día: el valor
+# que quedó en el historial ya no sirve. Desde entonces .gitignore excluye .env y .env.*.
+7ded97d01c30395467fb4aaaa44bb8b1fb05b455:.env.nube:asignacion-de-credencial:7
+7ded97d01c30395467fb4aaaa44bb8b1fb05b455:.env.nube:archivo-de-entorno:0
+
+# Contraseñas inventadas de las pruebas automáticas (formularios de cambio y recuperación
+# de contraseña, token de ingesta falso). No dan acceso a ningún sistema.
+2b60c0e5632641025a62a627325276166118a4ad:tests/test_inspecciones_ingesta.py:generic-api-key:93
+68d756579cb48d5d788807182aa7811e03d3c47a:tests/test_auditoria.py:generic-api-key:158
+d7a330b60bddea1f11416259a80b8c55f5ece3db:tests/test_usuarios_recuperacion.py:generic-api-key:214
+f84c5acb8a59318fee709378202b6590111fb4e7:tests/test_auditoria.py:generic-api-key:158
