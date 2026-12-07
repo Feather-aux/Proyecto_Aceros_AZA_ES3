@@ -1,0 +1,12 @@
+# Desarrollo y CI: la aplicación más las herramientas de calidad y pruebas. No va a producción.
+-r requirements.txt
+bandit==1.9.4
+colorama==0.4.6
+iniconfig==2.3.1
+packaging==26.3
+pip-audit==2.10.1
+pluggy==1.7.0
+Pygments==2.21.0
+pytest==9.2.0
+pytest-django==4.14.0
+ruff==0.17.4

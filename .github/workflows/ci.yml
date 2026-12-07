@@ -70,7 +70,7 @@ jobs:
           cache: pip
 
       - name: Instalar dependencias
-        run: pip install -r requirements.txt
+        run: pip install -r requirements-dev.txt
 
       - name: Estilo (ruff)
         run: ruff check --output-format=github .
@@ -79,7 +79,7 @@ jobs:
         run: bandit -c pyproject.toml -r . -q
 
       - name: Dependencias con vulnerabilidades conocidas (pip-audit)
-        run: pip-audit -r requirements.txt
+        run: pip-audit -r requirements-dev.txt
 
       # Revisa la configuración tal como quedará en Azure: HTTPS, HSTS, correo real y una
       # SECRET_KEY larga y aleatoria (se genera aquí, solo para esta revisión).
