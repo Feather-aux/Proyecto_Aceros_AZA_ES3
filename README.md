@@ -100,10 +100,19 @@ pip-audit -r requirements.txt
 python manage.py makemigrations --check --dry-run
 ```
 
-En cada push, GitHub Actions ejecuta dos trabajos:
+Pruebas de punta a punta (un Chromium real recorre la interfaz de cada perfil):
+
+```powershell
+pip install -r requirements-e2e.txt
+python -m playwright install chromium
+python -m pytest -m e2e tests/e2e
+```
+
+En cada push, GitHub Actions ejecuta tres trabajos:
 
 - **secretos**: gitleaks revisa todo el historial con las reglas de [`.gitleaks.toml`](.gitleaks.toml).
 - **calidad**: ruff, bandit, pip-audit, `check --deploy`, migraciones y pytest contra PostgreSQL 17.
+- **e2e**: pruebas de punta a punta con Playwright (acceso, administración, monitoreo, trazabilidad y gestión).
 
 ## Base de datos en Azure
 
