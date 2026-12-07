@@ -50,7 +50,8 @@ def test_el_catalogo_de_acciones_coincide_con_las_constantes():
     nombres = set(AccionAuditoria.objects.values_list("nombre", flat=True))
     assert nombres == {AccionAuditoria.CREACION, AccionAuditoria.MODIFICACION,
                        AccionAuditoria.ACTIVACION, AccionAuditoria.DESACTIVACION,
-                       AccionAuditoria.CIERRE, AccionAuditoria.ELIMINACION, AccionAuditoria.EXPORTACION}
+                       AccionAuditoria.CIERRE, AccionAuditoria.ELIMINACION, AccionAuditoria.EXPORTACION,
+                       AccionAuditoria.CONSULTA}
 
 
 # ---------- Servicio registrar() ----------
