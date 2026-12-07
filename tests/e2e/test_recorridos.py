@@ -165,6 +165,7 @@ def test_el_operador_ve_sus_indicadores(page, live_server, planta, ancho, alto):
     entrar(page, live_server, "ana@aza.cl")
     page.get_by_role("button", name="Tomar el lote").click()
     confirmar(page)
+    expect(page.get_by_text("Tú")).to_be_visible()   # espera a que el turno quede registrado antes de seguir
     _enviar_inspeccion(live_server, planta["token"], 181, "E2E-M1")
 
     page.goto(f"{live_server.url}/reportes/mis-indicadores/")
