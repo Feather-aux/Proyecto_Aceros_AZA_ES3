@@ -1,0 +1,2 @@
+# Solo para las pruebas de carga (carga/locustfile.py). No va a producción.
+locust==2.48.0
