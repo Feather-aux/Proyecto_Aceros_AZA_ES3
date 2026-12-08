@@ -64,8 +64,9 @@ def solicitar_recuperacion(email, construir_enlace, ahora=None):
     try:
         enviar_enlace(usuario, construir_enlace, "usuarios/correo_recuperacion.txt",
                       "Recuperación de contraseña · Aceros AZA", ahora)
-    except (smtplib.SMTPException, OSError):
-        # El servidor de correo falló (credenciales, red, puerto). La persona ve la misma página
+    except (smtplib.SMTPException, OSError, UnicodeError):
+        # El servidor de correo falló (credenciales, red, puerto) o la configuración es inválida (p. ej. una
+        # contraseña con ñ, que SMTP no puede enviar). La persona ve la misma página
         # que siempre (anti-enumeración) y el error queda en el registro de la aplicación, con el
         # detalle técnico, para que el Administrador lo revise. Se registra el id, no el correo.
         logger.exception("No se pudo enviar el correo de recuperación a la cuenta %s", usuario.pk)
