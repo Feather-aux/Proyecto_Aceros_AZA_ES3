@@ -6,6 +6,11 @@
 #   docker run --env-file .env -p 8000:8000 aceros-aza
 FROM python:3.13-slim
 
+# Conecta la imagen con el repositorio en ghcr.io. Sin esta etiqueta, GitHub no le da permiso al token del
+# workflow (GITHUB_TOKEN) para crear el paquete y el push termina en «denied».
+LABEL org.opencontainers.image.source="https://github.com/Feather-aux/Proyecto_Aceros_AZA_ES3" \
+      org.opencontainers.image.description="Aceros AZA: monitoreo y trazabilidad del trefilado"
+
 # Sin archivos .pyc y con la salida sin búfer: los registros llegan al instante al «Log stream».
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
