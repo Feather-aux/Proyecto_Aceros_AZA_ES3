@@ -64,10 +64,18 @@ CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").sp
 def _sitio_en_azure():
     """Nombre público que Azure le da a la aplicación, o "" fuera de Azure.
 
+    Orden: SITIO_AZURE (lo pasa el workflow), WEBSITE_HOSTNAME (App Service) y, por último, las variables
+    de Container Apps.
+
     App Service define WEBSITE_HOSTNAME (aceros-aza.azurewebsites.net). Container Apps define
     CONTAINER_APP_NAME y CONTAINER_APP_ENV_DNS_SUFFIX, que juntos forman
     aceros-aza.<entorno>.canadacentral.azurecontainerapps.io.
     """
+    if os.environ.get("SITIO_AZURE"):
+        # Lo fija el workflow de despliegue con la dirección real que informa Azure. Es la fuente principal:
+        # los entornos «Rápido» de Container Apps no siempre definen las variables de abajo (10-12-2026:
+        # /salud/ respondía 400 DisallowedHost).
+        return os.environ["SITIO_AZURE"].strip()
     if os.environ.get("WEBSITE_HOSTNAME"):
         return os.environ["WEBSITE_HOSTNAME"]
     app, sufijo = os.environ.get("CONTAINER_APP_NAME"), os.environ.get("CONTAINER_APP_ENV_DNS_SUFFIX")

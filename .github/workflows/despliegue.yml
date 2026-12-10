@@ -66,6 +66,12 @@ jobs:
       # Container Apps (Configuración → Secretos), que solo conoce quien lo escribió en el portal.
       - name: Publicar la revisión nueva en Container Apps
         run: |
+          # La dirección pública se pide a Azure ANTES de publicar y se entrega a Django (SITIO_AZURE): así
+          # ALLOWED_HOSTS, CSRF e IP_DESDE_PROXY no dependen de variables que el entorno puede no definir.
+          sitio=$(az containerapp show --name "${{ vars.AZURE_CONTAINERAPP_NAME }}" \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --query properties.configuration.ingress.fqdn -o tsv)
+          test -n "$sitio" || { echo "Azure no informó la dirección de la aplicación (¿entrada desactivada?)"; exit 1; }
+          echo "SITIO=$sitio" >> "$GITHUB_ENV"
           az containerapp update --name "${{ vars.AZURE_CONTAINERAPP_NAME }}" \
             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --image "$IMAGEN" \
             --cpu 0.5 --memory 1.0Gi \
@@ -80,11 +86,8 @@ jobs:
               DB_HOST=acerosaza.postgres.database.azure.com DB_NAME=aceros_aza DB_PORT=5432 \
               DB_SSLMODE=require DB_CONN_MAX_AGE=60 \
               EMAIL_HOST=smtp.gmail.com EMAIL_PORT=587 \
-              SESION_MINUTOS=30 \
+              SESION_MINUTOS=30 SITIO_AZURE="$sitio" \
             --output none
-          sitio=$(az containerapp show --name "${{ vars.AZURE_CONTAINERAPP_NAME }}" \
-            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --query properties.configuration.ingress.fqdn -o tsv)
-          echo "SITIO=$sitio" >> "$GITHUB_ENV"
           echo "### Publicado en https://$sitio" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Comprobar que la aplicación responde (/salud/)
@@ -95,4 +98,7 @@ jobs:
             [ "$codigo" = "200" ] && exit 0
             sleep 10
           done
-          echo "La aplicación no respondió 200 en /salud/ tras 5 minutos" && exit 1
+          echo "La aplicación no respondió 200 en /salud/ tras 5 minutos. Última respuesta:"
+          curl -s "https://$SITIO/salud/" | head -c 500; echo
+          echo "(«Bad Request (400)» = DisallowedHost: revisar SITIO_AZURE; 503 = la base no responde)"
+          exit 1
