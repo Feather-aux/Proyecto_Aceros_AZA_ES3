@@ -57,6 +57,8 @@ def test_la_imagen_no_corre_como_root_y_arranca_con_startup():
     assert "collectstatic --noinput" in dockerfile               # estáticos dentro de la imagen
     assert "\nUSER aza\n" in dockerfile                          # usuario sin privilegios
     assert 'CMD ["bash", "startup.sh"]' in dockerfile            # migra y arranca Gunicorn
+    # Sin esta etiqueta, el GITHUB_TOKEN del workflow no puede crear el paquete en ghcr.io («denied»).
+    assert 'org.opencontainers.image.source="https://github.com/Feather-aux/Proyecto_Aceros_AZA_ES3"' in dockerfile
 
 
 def test_la_imagen_no_lleva_secretos_ni_pruebas():

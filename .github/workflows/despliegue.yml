@@ -77,7 +77,7 @@ jobs:
               EMAIL_HOST_USER=secretref:email-user \
               DEFAULT_FROM_EMAIL=secretref:email-from \
               DEBUG=False HTTPS=True \
-              DB_HOST=aceros-aza.postgres.database.azure.com DB_NAME=aceros_aza DB_PORT=5432 \
+              DB_HOST=acerosaza.postgres.database.azure.com DB_NAME=aceros_aza DB_PORT=5432 \
               DB_SSLMODE=require DB_CONN_MAX_AGE=60 \
               EMAIL_HOST=smtp.gmail.com EMAIL_PORT=587 \
               SESION_MINUTOS=30 \
