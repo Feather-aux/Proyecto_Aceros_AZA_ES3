@@ -30,4 +30,8 @@ regexes = [
   '''os\.environ''',
   '''\$\{\{''',
   '''=\s*["']?[A-Z_]{8,}["']?$''',
+  # Referencia a un secreto de Azure Container Apps (despliegue.yml): DB_PASSWORD=secretref:db-password.
+  # El valor es el NOMBRE del secreto, no la contraseña, que vive solo en Azure. Solo minúsculas, números
+  # y guiones tras «secretref:», como exige Azure: una contraseña real escrita ahí no calzaría.
+  '''[=:]\s*["']?secretref:[a-z0-9-]+["']?$''',
 ]
