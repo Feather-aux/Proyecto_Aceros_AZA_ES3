@@ -88,3 +88,34 @@ def test_produccion_instala_solo_lo_necesario():
         assert paquete in produccion
     for herramienta in ("pytest", "ruff", "bandit", "pip-audit", "playwright", "locust"):
         assert herramienta not in produccion
+
+
+# ---------- SITIO_AZURE: la dirección real, entregada por el workflow (10-12-2026) ----------
+
+def test_sitio_azure_explicito_tiene_prioridad_y_activa_el_proxy(monkeypatch):
+    """El entorno «Rápido» de Container Apps no definió las variables y /salud/ respondía 400 (DisallowedHost)."""
+    for nombre in ("WEBSITE_HOSTNAME", "CONTAINER_APP_NAME", "CONTAINER_APP_ENV_DNS_SUFFIX", "IP_DESDE_PROXY",
+                   "CSRF_TRUSTED_ORIGINS"):
+        monkeypatch.delenv(nombre, raising=False)
+    sitio = "aceros-aza.happyglacier-710db161.canadacentral.azurecontainerapps.io"
+    conf = configuracion(monkeypatch, SITIO_AZURE=f" {sitio} ")
+    assert conf["SITIO_AZURE"] == sitio
+    assert sitio in conf["ALLOWED_HOSTS"]
+    assert f"https://{sitio}" in conf["CSRF_TRUSTED_ORIGINS"]
+    # Sin esto, todos tendrían la IP del balanceador y el freno por IP los bloquearía juntos.
+    assert conf["IP_DESDE_PROXY"] is True
+
+
+def test_sitio_azure_gana_a_las_variables_de_container_apps(monkeypatch):
+    monkeypatch.delenv("WEBSITE_HOSTNAME", raising=False)
+    conf = configuracion(monkeypatch, SITIO_AZURE="real.example.io", CONTAINER_APP_NAME="otra",
+                         CONTAINER_APP_ENV_DNS_SUFFIX="sufijo.io")
+    assert conf["SITIO_AZURE"] == "real.example.io"
+
+
+def test_el_workflow_pide_la_direccion_antes_de_publicar_y_se_la_entrega_a_django():
+    flujo = (RAIZ / ".github" / "workflows" / "despliegue.yml").read_text()
+    pedir = flujo.index("--query properties.configuration.ingress.fqdn")
+    publicar = flujo.index("az containerapp update")
+    assert pedir < publicar
+    assert 'SITIO_AZURE="$sitio"' in flujo
