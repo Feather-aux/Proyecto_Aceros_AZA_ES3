@@ -62,10 +62,26 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
+      # La configuración queda aquí, versionada. Lo sensible NO: «secretref:» apunta a un secreto guardado en
+      # Container Apps (Configuración → Secretos), que solo conoce quien lo escribió en el portal.
       - name: Publicar la revisión nueva en Container Apps
         run: |
           az containerapp update --name "${{ vars.AZURE_CONTAINERAPP_NAME }}" \
-            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --image "$IMAGEN" --output none
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --image "$IMAGEN" \
+            --cpu 0.5 --memory 1.0Gi \
+            --set-env-vars \
+              SECRET_KEY=secretref:secret-key \
+              DB_PASSWORD=secretref:db-password \
+              DB_USER=secretref:db-user \
+              EMAIL_HOST_PASSWORD=secretref:email-password \
+              EMAIL_HOST_USER=secretref:email-user \
+              DEFAULT_FROM_EMAIL=secretref:email-from \
+              DEBUG=False HTTPS=True \
+              DB_HOST=aceros-aza.postgres.database.azure.com DB_NAME=aceros_aza DB_PORT=5432 \
+              DB_SSLMODE=require DB_CONN_MAX_AGE=60 \
+              EMAIL_HOST=smtp.gmail.com EMAIL_PORT=587 \
+              SESION_MINUTOS=30 \
+            --output none
           sitio=$(az containerapp show --name "${{ vars.AZURE_CONTAINERAPP_NAME }}" \
             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --query properties.configuration.ingress.fqdn -o tsv)
           echo "SITIO=$sitio" >> "$GITHUB_ENV"

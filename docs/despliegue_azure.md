@@ -44,7 +44,10 @@ cambio es de plataforma, no de diseño: la misma imagen, el mismo `startup.sh`, 
 `ALLOWED_HOSTS` y `CSRF_TRUSTED_ORIGINS` **no** hacen falta: `settings.py` arma el nombre del sitio con
 `CONTAINER_APP_NAME` y `CONTAINER_APP_ENV_DNS_SUFFIX`, que Azure define solas (y activa `IP_DESDE_PROXY`).
 
-## 2. Permitir que la aplicación llegue a la base
+## 2. Permitir que la aplicación llegue a la base (hecho)
+
+La base `aceros_aza` se creó vacía en el servidor `aceros-aza` (PostgreSQL 18, `azure.extensions` con `BTREE_GIST`);
+las tablas las crea `migrate` al primer arranque.
 
 1. Abrir el **servidor flexible de PostgreSQL** → **Redes**.
 2. Marcar **«Permitir el acceso público desde cualquier servicio de Azure dentro de Azure a este servidor»**.
@@ -66,8 +69,12 @@ La imagen queda privada en GitHub Container Registry. Container Apps necesita un
 2. En la identidad → **Credenciales federadas → + Agregar**: escenario *GitHub Actions*, organización
    `Feather-aux`, repositorio `Proyecto_Aceros_AZA_ES3`, entidad **Entorno** `produccion`. Solo el workflow que
    corre en ese entorno puede usar la identidad.
-3. En el grupo `rg-aceros-aza` → **Control de acceso (IAM) → Agregar asignación de roles**: rol *Colaborador*,
-   miembro = la identidad `id-aceros-aza-github`.
+3. En el grupo `rg-aceros-aza` → **Control de acceso (IAM) → Agregar asignación de roles**: rol
+   *Container Apps Contributor* (solo puede administrar Container Apps, no la base ni otros recursos), miembro = la
+   identidad `id-aceros-aza-github`.
+
+   La credencial federada usa el formato **inmutable** que GitHub emite para repositorios creados después del
+   15-07-2026: `repo:Feather-aux@218331292/Proyecto_Aceros_AZA_ES3@1442346094:environment:produccion`.
 4. En GitHub → **Settings → Secrets and variables → Actions → Variables** (ninguna es secreta):
 
    | Variable | Valor |
@@ -78,31 +85,32 @@ La imagen queda privada en GitHub Container Registry. Container Apps necesita un
    | `AZURE_TENANT_ID` | Id. del inquilino (directorio) |
    | `AZURE_SUBSCRIPTION_ID` | Id. de la suscripción |
 
-## 5. Contenedor, variables y escala
+## 5. Secretos, variables y escala
 
-En la aplicación → **Aplicación → Contenedores → Editar e implementar**:
+Las variables de la aplicación están **en el workflow** (`despliegue.yml`, paso «Publicar la revisión nueva»), así
+quedan versionadas y cada despliegue las vuelve a aplicar. Lo sensible no está ahí: la variable dice
+`secretref:<nombre>` y el valor vive solo en Container Apps.
 
-1. **Secretos** (Configuración → Secretos): `secret-key`, `db-password`, `email-password`. Los escribe la persona
-   que los conoce. `SECRET_KEY` debe ser **nueva**: `python -c "import secrets; print(secrets.token_urlsafe(50))"`.
-2. **Variables de entorno** del contenedor:
+1. En la aplicación → **Seguridad → Secretos**, cada secreto con su valor real (lo escribe quien lo conoce; los
+   valores iniciales «CAMBIAR» son marcadores):
 
-   | Nombre | Origen | Valor |
+   | Secreto | Valor | Variable que lo usa |
    |---|---|---|
-   | `SECRET_KEY` | Referencia a secreto | `secret-key` |
-   | `DB_PASSWORD` | Referencia a secreto | `db-password` |
-   | `EMAIL_HOST_PASSWORD` | Referencia a secreto | `email-password` |
-   | `DEBUG` | Manual | `False` |
-   | `HTTPS` | Manual | `True` |
-   | `DB_HOST`, `DB_NAME`, `DB_USER` | Manual | Los de `.env.nube` |
-   | `DB_PORT` / `DB_SSLMODE` / `DB_CONN_MAX_AGE` | Manual | `5432` / `require` / `60` |
-   | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `DEFAULT_FROM_EMAIL` | Manual | Los del `.env` |
-   | `SESION_MINUTOS` | Manual | `30` (o el valor que acuerden) |
+   | `secret-key` | Una **nueva**: `python -c "import secrets; print(secrets.token_urlsafe(50))"` | `SECRET_KEY` |
+   | `db-user` | `aza_admin` (administrador del servidor) | `DB_USER` |
+   | `db-password` | La contraseña de `aza_admin` | `DB_PASSWORD` |
+   | `email-user` | La cuenta de Gmail que envía | `EMAIL_HOST_USER` |
+   | `email-password` | La **contraseña de aplicación** de Gmail (16 letras, sin la contraseña normal) | `EMAIL_HOST_PASSWORD` |
+   | `email-from` | `Aceros AZA <la cuenta>` con la cuenta real | `DEFAULT_FROM_EMAIL` |
 
-3. **Recursos**: 0,5 vCPU y 1 GiB.
-4. **Ingreso → Puerto de destino**: `8000` (Gunicorn). Tráfico: desde cualquier lugar. HTTP inseguro: **no**.
-5. **Escala**: mínimo **0**, máximo **1**. Con 0 réplicas no hay costo cuando nadie la usa. Antes de la
-   presentación o de las pruebas de carga se sube el mínimo a 1 (y el máximo a 3 para la carga), y después se
-   vuelve a 0.
+   Cambiar un secreto no reinicia la aplicación: después, **Aplicación → Revisiones → Reiniciar** (o desplegar).
+2. Sin secreto (en el workflow): `DEBUG=False`, `HTTPS=True`, `DB_HOST=aceros-aza.postgres.database.azure.com`,
+   `DB_NAME=aceros_aza`, `DB_PORT=5432`, `DB_SSLMODE=require`, `DB_CONN_MAX_AGE=60`, `EMAIL_HOST=smtp.gmail.com`,
+   `EMAIL_PORT=587`, `SESION_MINUTOS=30`; recursos 0,5 vCPU y 1 GiB.
+3. **Ingreso → Puerto de destino**: `8000` (Gunicorn). Tráfico: desde cualquier lugar. Conexiones no seguras: **no**.
+4. **Aplicación → Escalar**: mínimo **0**, máximo **1**. Con 0 réplicas no hay costo cuando nadie la usa. Antes de
+   la presentación o de las pruebas de carga se sube el mínimo a 1 (y el máximo a 3 para la carga), y después se
+   vuelve a 0. El workflow no toca la escala.
 
 ## 6. Primer despliegue
 
@@ -134,7 +142,8 @@ imagen (trabajo `imagen`), así que un `Dockerfile` roto se detecta antes de pub
 | Al crear el entorno: «Azure Monitor log destination is not supported … express environments» | El portal propone Azure Monitor | Elegir «No guardar registros» en Supervisión |
 | La revisión no arranca: `unauthorized` al descargar la imagen | Falta el registro `ghcr.io` o venció el token | Paso 3 |
 | Registro con `could not connect to server` | La base no acepta a Azure | Paso 2 |
-| `ImproperlyConfigured` en el registro | Variable mal escrita o fuera de rango (p. ej. `SESION_MINUTOS`) | El mensaje dice cuál; corregirla en el paso 5 |
+| `ImproperlyConfigured` en el registro | Variable mal escrita o fuera de rango (p. ej. `SESION_MINUTOS`) | El mensaje dice cuál; corregirla en `despliegue.yml` o en el secreto |
+| `password authentication failed` en el registro | Un secreto sigue en «CAMBIAR» o tiene un error | Paso 5.1 y reiniciar la revisión |
 | 400 Bad Request | Se entra por un dominio propio | Agregarlo a `ALLOWED_HOSTS` y `CSRF_TRUSTED_ORIGINS` |
 | La página tarda unos segundos la primera vez | La aplicación estaba en 0 réplicas | Normal; subir el mínimo a 1 durante la presentación |
 | `azure/login`: «No matching federated identity record» | La credencial federada no calza con el repositorio o el entorno | Paso 4.2 (entorno `produccion`, nombre exacto del repositorio) |
