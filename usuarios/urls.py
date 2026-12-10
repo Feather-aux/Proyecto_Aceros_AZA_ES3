@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import captcha, views
 
 urlpatterns = [
     path("", views.inicio, name="inicio"),
@@ -23,5 +23,6 @@ urlpatterns = [
     path("usuarios/<int:pk>/acceso/", views.politica_usuario, name="politica_usuario"),
     # Robotic Systems: avisos de seguridad y desbloqueo rápido por el Supervisor.
     path("seguridad/", views.seguridad_acceso, name="seguridad_acceso"),
+    path("accounts/captcha.png", captcha.imagen_captcha, name="captcha"),
     path("usuarios/<int:pk>/desbloquear/", views.desbloquear_usuario, name="desbloquear_usuario"),
 ]

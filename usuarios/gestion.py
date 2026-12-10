@@ -25,7 +25,8 @@ from auditoria.servicios import AccionAuditoria, instantanea, registrar
 from .models import EstadoUsuario, PoliticaAcceso, Rol, TokenRecuperacion, Usuario
 
 CAMPOS_AUDITADOS = ["nombre_completo", "email", "rol", "estado"]
-CAMPOS_POLITICA = ["max_intentos_fallidos", "minutos_bloqueo"]
+CAMPOS_POLITICA = ["max_intentos_fallidos", "minutos_bloqueo", "captcha_tras", "max_intentos_ip",
+                   "ventana_ip_minutos"]
 CAMPOS_POLITICA_PROPIA = ["max_intentos_propio", "minutos_bloqueo_propio"]
 
 
@@ -149,7 +150,7 @@ def cambiar_contrasena_propia(usuario, nueva, request=None):
     return usuario
 
 
-def actualizar_politica_global(max_intentos, minutos_bloqueo, por, request=None):
+def actualizar_politica_global(max_intentos, minutos_bloqueo, por, request=None, **proteccion_ip):
     """Cambia la política global. Rige desde el próximo intento fallido de cada cuenta.
 
     Un bloqueo que ya está vigente mantiene su hora de término: no se alarga ni se acorta.
@@ -159,6 +160,9 @@ def actualizar_politica_global(max_intentos, minutos_bloqueo, por, request=None)
         antes = instantanea(politica, CAMPOS_POLITICA)
         politica.max_intentos_fallidos = max_intentos
         politica.minutos_bloqueo = minutos_bloqueo
+        for campo in ("captcha_tras", "max_intentos_ip", "ventana_ip_minutos"):
+            if campo in proteccion_ip:  # Robotic Systems: protección por conexión
+                setattr(politica, campo, proteccion_ip[campo])
         politica.save()
         registrar(por, AccionAuditoria.MODIFICACION, "politica_acceso", politica.pk,
                   antes=antes, despues=instantanea(politica, CAMPOS_POLITICA), request=request)

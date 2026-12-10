@@ -19,6 +19,9 @@
         data-confirmar-boton="Guardar política">
     {% csrf_token %}
     <h2 class="h5">Política global</h2>
+    <p class="small text-muted">Los dos primeros campos protegen cada cuenta. Los tres siguientes protegen contra programas
+      que prueban contraseñas desde una misma conexión: primero se pide un CAPTCHA y, si siguen los fallos, la IP queda
+      frenada y se avisa al Supervisor.</p>
     {% include "usuarios/gestion/_campos.html" %}
     <p class="small text-muted mb-3">Última modificación: {{ politica.actualizado_en|date:"d-m-Y H:i" }}.</p>
     <div class="d-flex gap-2">

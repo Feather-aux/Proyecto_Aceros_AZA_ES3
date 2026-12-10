@@ -75,6 +75,7 @@ MATRIZ = {
     "seguridad_acceso": ("GET", SUPERVISION, None),          # Robotic Systems: avisos y desbloqueo rápido
     "desbloquear_usuario": ("POST", SUPERVISION, "usuario"),
     "acerca": ("GET", PUBLICA, None),                         # Robotic Systems: versión y autoría
+    "captcha": ("GET", PUBLICA, None),                        # Robotic Systems: CAPTCHA del login
     "recetas:lista": ("GET", SOLO_ADMIN, None),
     "recetas:crear": ("GET", SOLO_ADMIN, None),
     "recetas:editar": ("GET", SOLO_ADMIN, "receta"),

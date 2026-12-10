@@ -82,7 +82,8 @@ def iniciar_sesion(request):
         formulario = FormularioLogin(request=request)
 
     contexto = {"formulario": formulario, "siguiente": _destino_seguro(request) or ""}
-    return render(request, "usuarios/login.html", contexto)
+    # 429 Too Many Requests: la conexión está frenada por intentos fallidos reiterados (Robotic Systems).
+    return render(request, "usuarios/login.html", contexto, status=429 if formulario.ip_frenada else 200)
 
 
 @require_POST
@@ -242,16 +243,20 @@ def politica_acceso(request):
     if request.method == "POST":
         formulario = FormularioPoliticaGlobal(request.POST)
         if formulario.is_valid():
+            datos = formulario.cleaned_data
             gestion.actualizar_politica_global(
-                formulario.cleaned_data["max_intentos"], formulario.cleaned_data["minutos_bloqueo"],
-                por=request.user, request=request,
+                datos["max_intentos"], datos["minutos_bloqueo"], por=request.user, request=request,
+                captcha_tras=datos["captcha_tras"], max_intentos_ip=datos["max_intentos_ip"],
+                ventana_ip_minutos=datos["ventana_ip_minutos"],
             )
             messages.success(request, "Se guardó la política de acceso. Rige desde el próximo intento fallido.")
             return redirect("politica_acceso")
     else:
-        formulario = FormularioPoliticaGlobal(
-            initial={"max_intentos": politica.max_intentos_fallidos, "minutos_bloqueo": politica.minutos_bloqueo},
-        )
+        formulario = FormularioPoliticaGlobal(initial={
+            "max_intentos": politica.max_intentos_fallidos, "minutos_bloqueo": politica.minutos_bloqueo,
+            "captcha_tras": politica.captcha_tras, "max_intentos_ip": politica.max_intentos_ip,
+            "ventana_ip_minutos": politica.ventana_ip_minutos,
+        })
     excepciones = Usuario.objects.filter(
         Q(max_intentos_propio__isnull=False) | Q(minutos_bloqueo_propio__isnull=False),
     )

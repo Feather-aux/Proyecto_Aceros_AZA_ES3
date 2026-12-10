@@ -14,6 +14,9 @@ Uso típico (en un servicio de otro módulo):
               antes=antes, despues=instantanea(receta, CAMPOS_RECETA), request=request)
 """
 
+import ipaddress
+
+from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
 from .models import AccionAuditoria, EventoAuditoria
@@ -46,9 +49,22 @@ def solo_cambios(antes, despues):
 
 
 def ip_de(request):
-    """IP de quien hace la petición, o None si no hay petición (p. ej., un comando)."""
+    """IP de quien hace la petición, o None si no hay petición (p. ej., un comando).
+
+    En Azure (IP_DESDE_PROXY) se usa la última entrada de X-Forwarded-For, la que agrega el balanceador,
+    sin el puerto («203.0.113.7:51234» → «203.0.113.7»). Las entradas anteriores no se usan: las puede
+    escribir cualquiera para hacerse pasar por otra IP.
+    """
     if request is None:
         return None
+    if settings.IP_DESDE_PROXY and request.META.get("HTTP_X_FORWARDED_FOR"):
+        ultima = request.META["HTTP_X_FORWARDED_FOR"].split(",")[-1].strip()
+        candidata = ultima[1:].split("]")[0] if ultima.startswith("[") else (
+            ultima.rsplit(":", 1)[0] if ultima.count(":") == 1 else ultima)
+        try:
+            return str(ipaddress.ip_address(candidata))
+        except ValueError:
+            pass
     return request.META.get("REMOTE_ADDR") or None
 
 

@@ -14,3 +14,10 @@ MINUTOS_MIN, MINUTOS_MAX = 1, 1440
 
 # Minutos de inactividad antes de que la sesión expire: de 5 minutos a 8 horas (un turno).
 SESION_MIN, SESION_MAX = 5, 480
+
+# Protección por conexión (Robotic Systems, 9-12-2026): intentos fallidos desde una misma IP en una ventana
+# de tiempo, sin importar la cuenta. Desde «captcha_tras» fallos se pide un CAPTCHA; en «max_intentos_ip»
+# la IP queda frenada hasta que pase la ventana.
+IP_INTENTOS_MIN, IP_INTENTOS_MAX = 5, 200
+VENTANA_MIN, VENTANA_MAX = 1, 1440
+CAPTCHA_MIN, CAPTCHA_MAX = 1, 50
