@@ -39,14 +39,14 @@ cambio es de plataforma, no de diseño: la misma imagen, el mismo `startup.sh`, 
 |---|---|
 | Entorno de Container Apps | `cae-aceros-aza` · Canada Central · solo perfil de consumo · registros: «No guardar» (el *Log stream* igual funciona) |
 | Aplicación | `aceros-aza` · ingreso externo HTTPS |
-| Dirección | `https://aceros-aza.blackbeach-0c5f7d78.canadacentral.azurecontainerapps.io` |
+| Dirección | `https://aceros-aza.happyglacier-710db161.canadacentral.azurecontainerapps.io` |
 
 `ALLOWED_HOSTS` y `CSRF_TRUSTED_ORIGINS` **no** hacen falta: `settings.py` arma el nombre del sitio con
 `CONTAINER_APP_NAME` y `CONTAINER_APP_ENV_DNS_SUFFIX`, que Azure define solas (y activa `IP_DESDE_PROXY`).
 
 ## 2. Permitir que la aplicación llegue a la base (hecho)
 
-La base `aceros_aza` se creó vacía en el servidor `aceros-aza` (PostgreSQL 18, `azure.extensions` con `BTREE_GIST`);
+La base `aceros_aza` se creó vacía en el servidor `acerosaza` (PostgreSQL 17, nivel B1ms, `azure.extensions` con `BTREE_GIST`);
 las tablas las crea `migrate` al primer arranque.
 
 1. Abrir el **servidor flexible de PostgreSQL** → **Redes**.
@@ -111,7 +111,7 @@ quedan versionadas y cada despliegue las vuelve a aplicar. Lo sensible no está 
    | `email-from` | `Aceros AZA <la cuenta>` con la cuenta real | `DEFAULT_FROM_EMAIL` |
 
    Cambiar un secreto no reinicia la aplicación: después, **Aplicación → Revisiones → Reiniciar** (o desplegar).
-2. Sin secreto (en el workflow): `DEBUG=False`, `HTTPS=True`, `DB_HOST=aceros-aza.postgres.database.azure.com`,
+2. Sin secreto (en el workflow): `DEBUG=False`, `HTTPS=True`, `DB_HOST=acerosaza.postgres.database.azure.com`,
    `DB_NAME=aceros_aza`, `DB_PORT=5432`, `DB_SSLMODE=require`, `DB_CONN_MAX_AGE=60`, `EMAIL_HOST=smtp.gmail.com`,
    `EMAIL_PORT=587`, `SESION_MINUTOS=30`; recursos 0,5 vCPU y 1 GiB.
 3. **Ingreso → Puerto de destino**: `8000` (Gunicorn). Tráfico: desde cualquier lugar. Conexiones no seguras: **no**.

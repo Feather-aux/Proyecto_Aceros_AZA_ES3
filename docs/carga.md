@@ -36,7 +36,7 @@ refresco de la pantalla (2 s).
 3. Ejecutar (desde la carpeta del proyecto, con las variables definidas):
 
    ```powershell
-   locust -f carga/locustfile.py --host https://aceros-aza.blackbeach-0c5f7d78.canadacentral.azurecontainerapps.io --headless -u 50 -r 5 -t 5m `
+   locust -f carga/locustfile.py --host https://aceros-aza.happyglacier-710db161.canadacentral.azurecontainerapps.io --headless -u 50 -r 5 -t 5m `
           --csv carga/resultados/azure_50 --html carga/resultados/azure_50.html
    ```
 
