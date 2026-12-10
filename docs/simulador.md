@@ -49,6 +49,7 @@ Se detiene con **Ctrl+C**. Cada línea muestra el batch, el ángulo y el resulta
 | `--pausa` | Segundos entre inspecciones | 60 (≈1 batch por minuto, supuesto ES1) |
 | `--cantidad` | Cuántas generar; 0 = sin fin | 0 |
 | `--rechazo`, `--cercano` | Proporción de rechazos y de aprobados cerca del límite | 0.08 y 0.12 |
+| `--sin-imagen` | No enviar la foto sintética de cada captura (por defecto se envía una imagen de ~10 KB del plato con la cabeza del alambrón en el ángulo medido, marcada «SIMULADA») | se envía |
 | `--semilla` | Repetir exactamente la misma simulación | aleatoria |
 | `--cola` | Archivo de la cola local | `cola_simulador.sqlite3` |
 | `--solo-enviar` | No generar; solo enviar lo pendiente | — |

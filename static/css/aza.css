@@ -263,3 +263,8 @@ dl.row dt { color: var(--aza-tenue); font-weight: 600; }
   .aza-trabajo { margin-left: 0; }
   body.aza { background: #fff; }
 }
+
+/* Visualización dual del monitoreo (Robotic Systems): la foto de la captura sobre fondo oscuro, como en planta. */
+.aza-captura { background: #111a15; border-radius: 0 0 var(--aza-radio) var(--aza-radio); min-height: 16rem; }
+.aza-captura img { max-height: 18rem; }
+.aza-captura .text-muted { color: #b7c4bc !important; }

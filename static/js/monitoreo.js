@@ -15,6 +15,80 @@
   var bloqueVacio = document.getElementById("bloque-vacio");
   var banner = document.getElementById("alerta-banner");
 
+  // ---- Visualización dual (Robotic Systems): foto de la captura y gráfico del ángulo en vivo ----
+  var imagen = document.getElementById("captura-imagen");
+  var sinImagen = document.getElementById("captura-vacia");
+  var COLOR_ESTADO = { "Aprobado": "#256a37", "Rechazado": "#ac2630", "Sin receta": "#586373" };
+  var grafico = null;
+
+  function lineaFija(etiqueta, valor, cantidad, color, guiones) {
+    return {
+      label: etiqueta, data: valor === null ? [] : new Array(cantidad).fill(valor),
+      borderColor: color, borderWidth: 1.5, borderDash: guiones, pointRadius: 0, pointHoverRadius: 0, fill: false
+    };
+  }
+
+  function datosDelGrafico(g) {
+    var n = g.angulos.length;
+    return {
+      labels: g.horas,
+      datasets: [
+        {
+          label: "Ángulo de salida (°)", data: g.angulos, borderColor: "#164a35", borderWidth: 2, tension: 0,
+          pointRadius: 4, pointHoverRadius: 6,
+          pointBackgroundColor: g.estados.map(function (e) { return COLOR_ESTADO[e] || "#586373"; }),
+          pointBorderColor: "#ffffff", pointBorderWidth: 1
+        },
+        lineaFija("Límite mínimo", g.minimo, n, "#ac2630", [6, 4]),
+        lineaFija("Límite máximo", g.maximo, n, "#ac2630", [6, 4]),
+        lineaFija("Ángulo ideal", g.ideal, n, "#2a78d6", [2, 3])
+      ]
+    };
+  }
+
+  function actualizarGrafico(g) {
+    var lienzo = document.getElementById("grafico-en-vivo");
+    if (!g || !lienzo || typeof Chart === "undefined") { return; }
+    if (grafico) {
+      grafico.data = datosDelGrafico(g);
+      grafico.update("none");  // sin animación: el operador ve el punto nuevo de inmediato
+      return;
+    }
+    grafico = new Chart(lienzo, {
+      type: "line",
+      data: datosDelGrafico(g),
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: { position: "bottom", labels: { boxWidth: 14 } },
+          tooltip: { callbacks: { label: function (c) {
+            return c.dataset.label + ": " + c.parsed.y.toLocaleString("es-CL") + "°";
+          } } }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 6 } },
+          y: { title: { display: true, text: "Grados (°)" } }
+        }
+      }
+    });
+  }
+
+  function actualizarImagen(url) {
+    if (!imagen) { return; }
+    if (url) {
+      if (imagen.getAttribute("src") !== url) { imagen.setAttribute("src", url); }
+      imagen.hidden = false;
+      sinImagen.hidden = true;
+    } else {
+      imagen.hidden = true;
+      sinImagen.hidden = false;
+    }
+  }
+
+  var inicial = document.getElementById("datos-grafico-en-vivo");
+  if (inicial) { actualizarGrafico(JSON.parse(inicial.textContent)); }
+
   function campo(nombre) { return panel.querySelector('[data-campo="' + nombre + '"]'); }
   function texto(nombre, valor) { var el = campo(nombre); if (el) { el.textContent = valor; } }
 
@@ -37,6 +111,9 @@
     texto("receta", d.receta);
     texto("operador", d.operador);
     texto("limites", d.limites);
+    actualizarImagen(d.captura_url);
+    if (imagen) { imagen.alt = "Foto de la salida de la cabeza del alambrón en el batch " + d.batch; }
+    actualizarGrafico(d.grafico);
     // D-16: sin url_detalle (inspección de otro operador), el enlace se oculta.
     campo("detalle").hidden = !d.url_detalle;
     if (d.url_detalle) {

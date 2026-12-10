@@ -36,6 +36,7 @@ class InspeccionIngestaView(APIView):
                 capturada_en=datos["timestampCaptura"],
                 estado_origen=datos["estadoOrigen"],
                 token=request.auth,  # D-08: la inspección guarda qué token la envió
+                captura=datos.get("imagenBase64"),  # Robotic Systems: foto opcional, ya validada
             )
         except InspeccionDuplicada as error:
             # RN-05: el cliente puede dar el envío por hecho; se informa cuál es la inspección guardada.

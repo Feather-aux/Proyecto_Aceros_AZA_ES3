@@ -51,6 +51,9 @@ Content-Type: application/json
 | `anguloGrados` | número | sí | Entre 0 y menos de 360, con máx. 2 decimales. |
 | `timestampCaptura` | fecha ISO 8601 | sí | Momento de la medición. Incluir la zona horaria (`-03:00` o `Z`). Sin zona se asume hora de Santiago. |
 | `estadoOrigen` | texto | no | Máx. 12. Estado que informó el equipo de visión. Solo referencia: el estado oficial lo calcula el sistema. |
+| `imagenBase64` | texto | no | Foto elegida de la ráfaga (Robotic Systems, 9-12-2026): JPEG o PNG en base64 (se acepta también una *data URL*), máx. 500 KB y 4096 px por lado. Se muestra en el monitoreo junto al gráfico del ángulo. Si no es una imagen válida, responde 400 y no se guarda nada. |
+
+La respuesta 201 incluye `conImagen` (`true` si se guardó la foto).
 
 La receta **no** se envía: se usa la receta del lote. Si está deshabilitada, la inspección queda `Sin receta` (RN-04).
 

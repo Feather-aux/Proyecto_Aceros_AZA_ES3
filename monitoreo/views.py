@@ -5,14 +5,15 @@ Las vistas son delgadas: consultan en selectores.py y presentan con presentacion
 """
 
 from django.core.paginator import Paginator
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
 from alertas.utiles import destino_seguro
 from inspecciones.consultas import IndicadorService
-from inspecciones.models import Inspeccion
+from inspecciones.models import CapturaInspeccion, Inspeccion
 from produccion.asignaciones import lotes_abiertos_con_turno
 from usuarios.permisos import TODOS, es_operador, rol_requerido
 
@@ -26,6 +27,7 @@ POR_PAGINA = 25
 # una consulta y se ve en la siguiente: demora = intervalo + tiempo de respuesta. Con 3 s ese
 # peor caso pasaba de 3 s (observación 14 del docente); con 2 s queda 1 s para la respuesta.
 REFRESCO_MS = 2000
+PUNTOS_GRAFICO = 30  # Robotic Systems: el gráfico en vivo muestra los últimos 30 resultados del lote
 
 
 def _lote_elegido(request):
@@ -40,6 +42,23 @@ def _lote_elegido(request):
     return selectores.lotes_abiertos().filter(pk=pk).first() if pk.isdigit() else None
 
 
+def _grafico_en_vivo(inspeccion):
+    """Últimos resultados del mismo lote, para el gráfico del ángulo de salida (Robotic Systems)."""
+    recientes = list(
+        Inspeccion.objects.filter(batch__lote_id=inspeccion.batch.lote_id)
+        .select_related("estado").order_by("-capturada_en", "-id")[:PUNTOS_GRAFICO]
+    )[::-1]
+    receta = inspeccion.receta
+    return {
+        "horas": [timezone.localtime(i.capturada_en).strftime("%H:%M:%S") for i in recientes],
+        "angulos": [float(i.angulo_grados) for i in recientes],
+        "estados": [i.estado.nombre for i in recientes],
+        "minimo": float(inspeccion.limite_min_aplicado) if inspeccion.limite_min_aplicado is not None else None,
+        "maximo": float(inspeccion.limite_max_aplicado) if inspeccion.limite_max_aplicado is not None else None,
+        "ideal": float(receta.angulo_ideal) if receta is not None else None,
+    }
+
+
 def _datos_ultimo(lote, usuario):
     inspeccion = selectores.ultima_inspeccion(lote)
     if inspeccion is None:
@@ -47,6 +66,10 @@ def _datos_ultimo(lote, usuario):
     datos = resumen(inspeccion)
     # D-16: el enlace «Ver detalle» solo aparece si el usuario puede abrir ese detalle.
     datos["ver_detalle"] = solo_lo_propio(Inspeccion.objects.filter(pk=inspeccion.pk), usuario).exists()
+    # Robotic Systems: visualización dual, foto de la captura + gráfico del ángulo + datos.
+    tiene_foto = CapturaInspeccion.objects.filter(inspeccion_id=inspeccion.pk).exists()
+    datos["captura_url"] = reverse("monitoreo:captura", args=[inspeccion.pk]) if tiene_foto else None
+    datos["grafico"] = _grafico_en_vivo(inspeccion)
     return datos
 
 
@@ -142,3 +165,24 @@ def detalle(request, pk):
         "turno": inspeccion.asignacion,  # SC-01: horario del operador a cargo
         "volver": destino_seguro(request, reverse("monitoreo:historial")),
     })
+
+
+@rol_requerido(*TODOS)
+def captura(request, pk):
+    """Foto de la captura de una inspección (Robotic Systems: visualización dual).
+
+    Supervisión ve todas. El Operador ve las de los lotes abiertos (las mismas que ya ve en el monitoreo)
+    y las de su turno; las de lotes cerrados de otras personas, no (D-16).
+    """
+    consulta = CapturaInspeccion.objects.select_related("inspeccion__batch__lote__estado").filter(inspeccion_id=pk)
+    foto = consulta.first()
+    if foto is None:
+        raise Http404
+    if es_operador(request.user):
+        en_lote_abierto = foto.inspeccion.batch.lote.abierto
+        propia = solo_lo_propio(Inspeccion.objects.filter(pk=pk), request.user).exists()
+        if not (en_lote_abierto or propia):
+            raise Http404
+    respuesta = HttpResponse(bytes(foto.imagen), content_type=foto.tipo)
+    respuesta["Cache-Control"] = "private, max-age=86400, immutable"  # la foto de una inspección no cambia
+    return respuesta
