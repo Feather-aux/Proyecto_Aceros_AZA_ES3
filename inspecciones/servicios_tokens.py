@@ -20,13 +20,26 @@ def hash_token(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def _token_nuevo():
+    """32 bytes aleatorios (imposible de adivinar) que no empiezan con guion.
+
+    token_urlsafe usa letras, números, «-» y «_». Si el token empieza con «-», al escribirlo como
+    `python -m simulador --token -Abc…` la terminal lo toma por otra opción y falla («expected one
+    argument»). Pasa en 1 de cada 64 tokens; descartarlo y sacar otro no cambia la seguridad.
+    """
+    while True:
+        token = secrets.token_urlsafe(32)
+        if not token.startswith("-"):
+            return token
+
+
 def crear_token(nombre_cliente):
     """Crea un token activo para el cliente y devuelve (registro, token REAL).
 
     El token real no se guarda en ninguna parte: si se pierde, se crea otro y se
     revoca el anterior.
     """
-    token = secrets.token_urlsafe(32)  # 32 bytes aleatorios: imposible de adivinar
+    token = _token_nuevo()
     registro = TokenIngesta.objects.create(nombre_cliente=nombre_cliente, hash_token=hash_token(token))
     return registro, token
 

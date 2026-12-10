@@ -50,6 +50,38 @@ def test_cada_token_es_distinto():
     assert token1 != token2
 
 
+def test_un_token_nunca_empieza_con_guion(monkeypatch):
+    """Con «--token -Abc…» el simulador fallaba: la terminal toma el token por otra opción.
+
+    Pasaba al azar en el CI (1 de cada 64 tokens). Se fuerza el caso: el primer token sale con guion
+    y crear_token debe descartarlo y entregar el siguiente.
+    """
+    candidatos = iter(["-empieza-con-guion", "valido-sin-guion-al-inicio"])
+    monkeypatch.setattr("inspecciones.servicios_tokens.secrets.token_urlsafe", lambda _n: next(candidatos))
+
+    _registro, token = crear_token("Simulador planta")
+
+    assert token == "valido-sin-guion-al-inicio"
+
+
+def test_los_tokens_reales_tampoco_empiezan_con_guion():
+    """Sin trucos: 200 tokens reales (con 1 de 64 con guion, el viejo código fallaba aquí casi siempre)."""
+    tokens = [crear_token(f"Cliente {i}")[1] for i in range(200)]
+
+    assert not any(token.startswith("-") for token in tokens)
+    assert len(set(tokens)) == 200
+
+
+def test_el_simulador_acepta_cualquier_token_generado(tmp_path):
+    """El simulador recibe el token por --token sin que argparse lo confunda con una opción."""
+    from simulador.__main__ import crear_parser
+
+    _registro, token = crear_token("Simulador planta")
+    args = crear_parser().parse_args(["--token", token, "--cola", str(tmp_path / "cola.sqlite3")])
+
+    assert args.token == token
+
+
 def test_no_se_puede_repetir_el_hash():
     registro, _token = crear_token("Simulador planta")
 
