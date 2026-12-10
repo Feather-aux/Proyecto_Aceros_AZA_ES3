@@ -7,9 +7,20 @@ Cubre: RF-01 a RF-05 · RNF-01 · CU-01, CU-02 y CU-11.
 from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 
-from .limites import INTENTOS_MAX, INTENTOS_MIN, MINUTOS_MAX, MINUTOS_MIN
+from .limites import (
+    CAPTCHA_MAX,
+    CAPTCHA_MIN,
+    INTENTOS_MAX,
+    INTENTOS_MIN,
+    IP_INTENTOS_MAX,
+    IP_INTENTOS_MIN,
+    MINUTOS_MAX,
+    MINUTOS_MIN,
+    VENTANA_MAX,
+    VENTANA_MIN,
+)
 
 
 class Rol(models.Model):
@@ -188,6 +199,10 @@ class PoliticaAcceso(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=FILA_UNICA, editable=False)
     max_intentos_fallidos = models.PositiveSmallIntegerField("intentos fallidos permitidos")
     minutos_bloqueo = models.PositiveSmallIntegerField("minutos de bloqueo")
+    # Protección por conexión (Robotic Systems): intentos fallidos desde una misma IP, sin importar la cuenta.
+    max_intentos_ip = models.PositiveSmallIntegerField("intentos fallidos por IP", default=20)
+    ventana_ip_minutos = models.PositiveSmallIntegerField("ventana de conteo por IP (min)", default=15)
+    captcha_tras = models.PositiveSmallIntegerField("CAPTCHA desde el intento fallido n.º", default=5)
     actualizado_en = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -203,6 +218,17 @@ class PoliticaAcceso(models.Model):
             models.CheckConstraint(
                 condition=Q(minutos_bloqueo__range=(MINUTOS_MIN, MINUTOS_MAX)),
                 name="ck_politica_acceso_minutos",
+            ),
+            models.CheckConstraint(
+                condition=Q(max_intentos_ip__range=(IP_INTENTOS_MIN, IP_INTENTOS_MAX),
+                            ventana_ip_minutos__range=(VENTANA_MIN, VENTANA_MAX),
+                            captcha_tras__range=(CAPTCHA_MIN, CAPTCHA_MAX)),
+                name="ck_politica_acceso_ip",
+            ),
+            models.CheckConstraint(
+                condition=Q(captcha_tras__lt=F("max_intentos_ip")),
+                name="ck_politica_acceso_captcha_antes",
+                violation_error_message="El CAPTCHA debe pedirse antes de frenar la IP.",
             ),
         ]
 
@@ -232,7 +258,8 @@ class EventoAcceso(models.Model):
 
     FALLIDO = "Intento fallido"
     BLOQUEO = "Cuenta bloqueada"
-    TIPOS = [(FALLIDO, FALLIDO), (BLOQUEO, BLOQUEO)]
+    IP_FRENADA = "IP frenada"
+    TIPOS = [(FALLIDO, FALLIDO), (BLOQUEO, BLOQUEO), (IP_FRENADA, IP_FRENADA)]
 
     id = models.BigAutoField(primary_key=True)
     tipo = models.CharField(max_length=20, choices=TIPOS)
@@ -246,6 +273,7 @@ class EventoAcceso(models.Model):
     class Meta:
         db_table = "evento_acceso"
         ordering = ["-creado_en"]
+        indexes = [models.Index(fields=["ip", "creado_en"], name="ix_evento_acceso_ip_fecha")]
         verbose_name = "evento de acceso"
         verbose_name_plural = "eventos de acceso"
 

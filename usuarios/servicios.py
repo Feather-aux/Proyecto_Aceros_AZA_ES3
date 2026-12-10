@@ -18,7 +18,7 @@ from django.utils import timezone
 
 from auditoria.servicios import ip_de
 
-from .avisos import avisar_bloqueo
+from .avisos import avisar_bloqueo, avisar_ip_frenada
 from .models import EventoAcceso, PoliticaAcceso, Usuario
 
 
@@ -72,6 +72,49 @@ def minutos_restantes(usuario, ahora):
     return max(1, math.ceil(segundos / 60))
 
 
+def fallos_de_ip(ip, politica, ahora=None):
+    """Intentos fallidos desde esa IP dentro de la ventana de la política (cualquier cuenta)."""
+    if not ip:
+        return 0
+    desde = (ahora or timezone.now()) - timedelta(minutes=politica.ventana_ip_minutos)
+    return EventoAcceso.objects.filter(tipo=EventoAcceso.FALLIDO, ip=ip, creado_en__gte=desde).count()
+
+
+@dataclass(frozen=True)
+class EstadoIp:
+    """Qué exige el inicio de sesión a esta conexión (Robotic Systems: CAPTCHA y límite por IP)."""
+
+    fallos: int
+    pide_captcha: bool
+    frenada: bool
+    minutos_ventana: int
+
+
+def estado_ip(request, ahora=None):
+    politica = PoliticaAcceso.vigente()
+    fallos = fallos_de_ip(ip_de(request), politica, ahora)
+    return EstadoIp(fallos=fallos, pide_captcha=fallos >= politica.captcha_tras,
+                    frenada=fallos >= politica.max_intentos_ip, minutos_ventana=politica.ventana_ip_minutos)
+
+
+def registrar_fallo_sin_cuenta(email, request, detalle):
+    """Un intento rechazado antes de mirar la contraseña (CAPTCHA mal resuelto). Cuenta para la IP."""
+    _evento(EventoAcceso.FALLIDO, email or "", None, request, detalle)
+    _revisar_si_frenar_ip(request)
+
+
+def _revisar_si_frenar_ip(request):
+    """Justo al llegar al límite, deja el evento «IP frenada» y avisa a Supervisores y Administradores."""
+    if request is None:
+        return
+    politica = PoliticaAcceso.vigente()
+    ip = ip_de(request)
+    if fallos_de_ip(ip, politica) == politica.max_intentos_ip:
+        _evento(EventoAcceso.IP_FRENADA, "", None, request, f"{politica.max_intentos_ip} fallos en "
+                f"{politica.ventana_ip_minutos} min")
+        avisar_ip_frenada(ip, politica.max_intentos_ip, politica.ventana_ip_minutos, request)
+
+
 def _evento(tipo, correo, usuario=None, request=None, detalle=""):
     """Deja constancia de un intento fallido o de un bloqueo (pantalla «Seguridad de acceso»)."""
     return EventoAcceso.objects.create(tipo=tipo, correo=correo[:254], usuario=usuario,
@@ -121,6 +164,7 @@ def autenticar(email, password, request=None, ahora=None):
     # 1. Una cuenta bloqueada se rechaza antes de mirar la contraseña (aunque sea correcta).
     if usuario is not None and esta_bloqueado(usuario, ahora):
         _evento(EventoAcceso.FALLIDO, email, usuario, request, "Con la cuenta ya bloqueada")
+        _revisar_si_frenar_ip(request)
         return ResultadoAcceso(bloqueado=True, minutos_restantes=minutos_restantes(usuario, ahora))
 
     # 2. Verificación de credenciales (también rechaza cuentas inactivas).
@@ -133,9 +177,11 @@ def autenticar(email, password, request=None, ahora=None):
     #    El intento igual queda registrado: muchos correos inexistentes seguidos delatan un ataque.
     if usuario is None:
         _evento(EventoAcceso.FALLIDO, email, None, request, "Correo no registrado")
+        _revisar_si_frenar_ip(request)
         return ResultadoAcceso()
 
     _registrar_fallo(usuario, ahora, request)
+    _revisar_si_frenar_ip(request)
     if esta_bloqueado(usuario, ahora):
         return ResultadoAcceso(bloqueado=True, minutos_restantes=minutos_restantes(usuario, ahora))
     return ResultadoAcceso()

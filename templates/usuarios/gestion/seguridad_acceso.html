@@ -68,7 +68,7 @@
             {% for evento in eventos %}
               <tr>
                 <td class="text-nowrap">{{ evento.creado_en|date:"d-m H:i:s" }}</td>
-                <td>{% if evento.tipo == "Cuenta bloqueada" %}<span class="badge text-bg-danger">{{ evento.tipo }}</span>{% else %}{{ evento.tipo }}{% endif %}</td>
+                <td>{% if evento.tipo == "Intento fallido" %}{{ evento.tipo }}{% else %}<span class="badge text-bg-danger">{{ evento.tipo }}</span>{% endif %}</td>
                 <td>{{ evento.correo }}</td>
                 <td>{{ evento.ip|default:"—" }}</td>
                 <td class="small">{{ evento.detalle }}</td>

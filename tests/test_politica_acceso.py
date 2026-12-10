@@ -27,6 +27,7 @@ pytestmark = pytest.mark.django_db
 CLAVE = "Zx9qLm2vTb"
 AHORA = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)
 GLOBAL = "/usuarios/politica-acceso/"
+IP_POR_DEFECTO = {"captcha_tras": 5, "max_intentos_ip": 20, "ventana_ip_minutos": 15}  # Robotic Systems
 
 
 def crear(email, rol=Rol.OPERADOR):
@@ -197,7 +198,7 @@ def test_la_base_rechaza_una_excepcion_fuera_de_rango(ana):
 # ---------- Pantallas (solo Administrador; los 403 los cubre test_matriz_rbac.py) ----------
 
 def test_el_administrador_guarda_la_politica_global_desde_la_pantalla(cliente_admin):
-    respuesta = cliente_admin.post(GLOBAL, {"max_intentos": 4, "minutos_bloqueo": 10})
+    respuesta = cliente_admin.post(GLOBAL, {"max_intentos": 4, "minutos_bloqueo": 10} | IP_POR_DEFECTO)
 
     assert respuesta.status_code == 302
     politica = PoliticaAcceso.vigente()
@@ -205,7 +206,7 @@ def test_el_administrador_guarda_la_politica_global_desde_la_pantalla(cliente_ad
 
 
 def test_la_pantalla_rechaza_valores_fuera_de_rango(cliente_admin):
-    respuesta = cliente_admin.post(GLOBAL, {"max_intentos": 0, "minutos_bloqueo": 2000})
+    respuesta = cliente_admin.post(GLOBAL, {"max_intentos": 0, "minutos_bloqueo": 2000} | IP_POR_DEFECTO)
 
     assert respuesta.status_code == 200
     assert respuesta.context["formulario"].errors.keys() == {"max_intentos", "minutos_bloqueo"}

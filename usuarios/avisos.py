@@ -50,3 +50,24 @@ def avisar_bloqueo(usuario, minutos, ip=None, request=None):
         logger.exception("No se pudo enviar el aviso de bloqueo de la cuenta %s", usuario.pk)
         return False
     return True
+
+
+def avisar_ip_frenada(ip, intentos, minutos, request=None):
+    """Correo inmediato: una conexión acumuló demasiados intentos fallidos (posible ataque de fuerza bruta)."""
+    correos = destinatarios()
+    if not correos:
+        return False
+    enlace = reverse("seguridad_acceso")
+    if request is not None:
+        enlace = request.build_absolute_uri(enlace)
+    cuerpo = (
+        f"La IP {ip or 'desconocida'} acumuló {intentos} intentos fallidos de inicio de sesión en {minutos} minutos "
+        "y quedó frenada hasta que pase esa ventana. Puede tratarse de un programa probando contraseñas.\n\n"
+        f"Detalle de los intentos (correos usados y horas) en «Seguridad de acceso»:\n{enlace}"
+    )
+    try:
+        send_mail(f"Aceros AZA · Intentos fallidos reiterados desde {ip}", cuerpo, None, correos)
+    except (smtplib.SMTPException, OSError, UnicodeError):
+        logger.exception("No se pudo enviar el aviso de IP frenada (%s)", ip)
+        return False
+    return True

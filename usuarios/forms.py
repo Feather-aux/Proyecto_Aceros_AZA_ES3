@@ -10,9 +10,21 @@ from django.contrib.auth import password_validation
 from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.db import models
 
-from .limites import INTENTOS_MAX, INTENTOS_MIN, MINUTOS_MAX, MINUTOS_MIN
+from . import captcha
+from .limites import (
+    CAPTCHA_MAX,
+    CAPTCHA_MIN,
+    INTENTOS_MAX,
+    INTENTOS_MIN,
+    IP_INTENTOS_MAX,
+    IP_INTENTOS_MIN,
+    MINUTOS_MAX,
+    MINUTOS_MIN,
+    VENTANA_MAX,
+    VENTANA_MIN,
+)
 from .models import EstadoUsuario, Rol, Usuario
-from .servicios import autenticar
+from .servicios import autenticar, estado_ip, registrar_fallo_sin_cuenta
 
 
 class FormularioLogin(forms.Form):
@@ -31,11 +43,33 @@ class FormularioLogin(forms.Form):
         super().__init__(*args, **kwargs)
         self.request = request
         self.resultado = None
+        # Robotic Systems: tras varios fallos desde esta IP se pide un CAPTCHA; en el límite, la IP se frena.
+        self.ip = estado_ip(request) if request is not None else None
+        self.ip_frenada = bool(self.ip and self.ip.frenada)
+        if self.ip and self.ip.pide_captcha:
+            self.fields["captcha"] = forms.CharField(
+                label="Resultado de la operación de la imagen", max_length=4,
+                widget=forms.TextInput(attrs={"class": "form-control", "inputmode": "numeric",
+                                              "autocomplete": "off"}),
+            )
 
     def clean(self):
         datos = super().clean()
         email = datos.get("email")
         password = datos.get("password")
+
+        if self.ip_frenada:
+            # Ni siquiera se revisa la contraseña: así un programa no puede seguir probando.
+            raise forms.ValidationError(
+                f"Demasiados intentos fallidos desde esta conexión. Intente nuevamente en "
+                f"{self.ip.minutos_ventana} minuto(s) o pida ayuda a su Supervisor."
+            )
+        captcha_mal = "captcha" in self.fields and email and password and not captcha.verificar(
+            self.request, datos.get("captcha", ""))
+        if captcha_mal:
+            registrar_fallo_sin_cuenta(email, self.request, "CAPTCHA incorrecto")
+            self.add_error("captcha", "El resultado no es correcto. Resuelva la nueva operación.")
+            return datos
 
         if email and password:
             self.resultado = autenticar(email, password, self.request)
@@ -238,12 +272,31 @@ def _campo_minutos(requerido, ayuda):
     )
 
 
+def _campo_entero(etiqueta, minimo, maximo, ayuda):
+    return forms.IntegerField(label=etiqueta, min_value=minimo, max_value=maximo, help_text=ayuda,
+                              widget=forms.NumberInput(attrs={"class": "form-control"}))
+
+
 class FormularioPoliticaGlobal(forms.Form):
     """La política que se aplica a todas las cuentas que no tienen una excepción propia."""
 
     max_intentos = _campo_intentos(True, f"Entre {INTENTOS_MIN} y {INTENTOS_MAX}. "
                                          "Al llegar a este número, la cuenta se bloquea.")
     minutos_bloqueo = _campo_minutos(True, f"Entre {MINUTOS_MIN} y {MINUTOS_MAX} (24 horas).")
+    # Protección por conexión (Robotic Systems): CAPTCHA y límite de intentos desde una misma IP.
+    captcha_tras = _campo_entero("CAPTCHA desde el intento fallido n.º", CAPTCHA_MIN, CAPTCHA_MAX,
+                                 "Fallos desde una misma IP, en cualquier cuenta, antes de pedir el CAPTCHA.")
+    max_intentos_ip = _campo_entero("Intentos fallidos por IP", IP_INTENTOS_MIN, IP_INTENTOS_MAX,
+                                    "Al llegar a este número, la IP queda frenada y se avisa al Supervisor.")
+    ventana_ip_minutos = _campo_entero("Ventana de conteo por IP (minutos)", VENTANA_MIN, VENTANA_MAX,
+                                       "Se cuentan los fallos de los últimos minutos indicados.")
+
+    def clean(self):
+        datos = super().clean()
+        if (datos.get("captcha_tras") is not None and datos.get("max_intentos_ip") is not None
+                and datos["captcha_tras"] >= datos["max_intentos_ip"]):
+            self.add_error("captcha_tras", "Debe ser menor que los intentos por IP: el CAPTCHA va antes del freno.")
+        return datos
 
 
 class FormularioPoliticaUsuario(forms.Form):

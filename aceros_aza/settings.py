@@ -60,6 +60,10 @@ ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(","
 # Orígenes que pueden enviar formularios por HTTPS (Django compara el encabezado Origin con esta lista).
 CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if o]
 
+# Detrás del balanceador de Azure, la IP de la persona llega en X-Forwarded-For (la última entrada la agrega
+# Azure; las anteriores las puede inventar quien llama). Se activa sola en App Service.
+IP_DESDE_PROXY = os.environ.get("IP_DESDE_PROXY", "True" if os.environ.get("WEBSITE_HOSTNAME") else "False") == "True"
+
 # Azure App Service define WEBSITE_HOSTNAME (p. ej. aceros-aza.azurewebsites.net): se acepta solo,
 # así no hay que repetir el nombre del sitio en ALLOWED_HOSTS y CSRF_TRUSTED_ORIGINS.
 if os.environ.get("WEBSITE_HOSTNAME"):

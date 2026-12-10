@@ -36,6 +36,19 @@
       {% endif %}
     </div>
 
+    {% if formulario.captcha %}
+    <div class="mb-2 mt-3 p-3 border rounded bg-light">
+      <p class="small mb-2">Hubo varios intentos fallidos desde esta conexión. Para seguir, resuelva la operación.</p>
+      <img src="{% url 'captcha' %}" width="220" height="64" alt="Operación matemática de verificación" class="d-block mb-2 border rounded">
+      <label for="{{ formulario.captcha.id_for_label }}" class="form-label">{{ formulario.captcha.label }}</label>
+      {{ formulario.captcha }}
+      {% if formulario.captcha.errors %}
+        <div class="text-danger small">{{ formulario.captcha.errors|join:" " }}</div>
+      {% endif %}
+      <a class="small" href="{% url 'login' %}">Otra imagen</a>
+    </div>
+    {% endif %}
+
     <div class="d-flex justify-content-end mb-4"><a class="small" href="{% url 'recuperar' %}">¿Olvidó su contraseña?</a></div>
     <button type="submit" class="btn btn-success w-100">Ingresar {% include "layout/_icono.html" with d="M5 12h14 M13 6l6 6-6 6" %}</button>
   </form>

@@ -37,6 +37,7 @@ def produccion(monkeypatch):
 
 # ---------- Desarrollo y pruebas (sin HTTPS) ----------
 
+@pytest.mark.django_db  # el login consulta la política de acceso (CAPTCHA por IP)
 def test_los_encabezados_de_seguridad_estan_en_cada_respuesta(client):
     """Los pone el middleware de Django: si alguien lo quita de settings.py, esta prueba falla."""
     respuesta = client.get(LOGIN)
@@ -63,6 +64,7 @@ def test_fuera_de_desarrollo_las_cookies_solo_viajan_por_https(monkeypatch):
     assert conf["CSRF_COOKIE_SECURE"]
 
 
+@pytest.mark.django_db  # el login consulta la política de acceso (CAPTCHA por IP)
 def test_en_desarrollo_no_se_exige_https(client):
     """Sin HTTPS=True (desarrollo y pruebas) no se redirige ni se envía HSTS."""
     respuesta = client.get(LOGIN)
@@ -78,6 +80,7 @@ def test_en_produccion_http_se_redirige_a_https(client, produccion):
     assert respuesta["Location"] == f"https://testserver{LOGIN}"
 
 
+@pytest.mark.django_db  # el login consulta la política de acceso (CAPTCHA por IP)
 def test_detras_del_proxy_de_azure_no_hay_redireccion_sin_fin(client, produccion):
     """Azure recibe el HTTPS y avisa a Django con X-Forwarded-Proto: la página responde normal."""
     respuesta = client.get(LOGIN, headers={"x-forwarded-proto": "https"})
