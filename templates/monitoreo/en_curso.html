@@ -70,7 +70,9 @@
           <dl class="mb-0 small">
             <dt>Hora de captura</dt>
             <dd><span data-campo="fecha">{{ ultimo.fecha }}</span> <span data-campo="hora">{{ ultimo.hora }}</span></dd>
-            <dt>Lote / batch</dt>
+            <dt>Batch (código AZA)</dt>
+            <dd class="text-break" data-campo="codigo_batch">{{ ultimo.codigo_batch }}</dd>
+            <dt>Lote / batch del equipo</dt>
             <dd><span data-campo="lote">{{ ultimo.lote }}</span> / <span data-campo="batch">{{ ultimo.batch }}</span></dd>
             <dt>Operador a cargo</dt>
             <dd data-campo="operador">{{ ultimo.operador }}</dd>

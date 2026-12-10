@@ -56,7 +56,7 @@
         {% for i in filas %}
         <tr>
           <td>{{ i.fecha }} {{ i.hora }}</td>
-          <td>{{ i.lote }} / {{ i.batch }}</td>
+          <td>{{ i.lote }} / {{ i.batch }}<br><small class="text-muted">{{ i.codigo_batch }}</small></td>
           <td>{{ i.receta }}</td>
           <td>{{ i.operador }}</td>
           <td class="text-end">{{ i.angulo }}</td>

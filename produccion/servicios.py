@@ -4,7 +4,9 @@
 - obtener_o_crear_batch(): la usa la ingesta de inspecciones (Tomás); RN-06.
 """
 
-from .models import Batch, EventoLote, TipoEventoLote
+from django.db import transaction
+
+from .models import Batch, EventoLote, Lote, TipoEventoLote
 
 
 class LoteCerrado(Exception):
@@ -34,9 +36,16 @@ def obtener_o_crear_batch(lote, codigo_externo, timestamp_gatillo):
     """
     if not lote.abierto:
         raise LoteCerrado(f"El lote {lote.codigo} está cerrado y no admite inspecciones nuevas.")
-    batch, _creado = Batch.objects.get_or_create(
-        lote=lote,
-        codigo_externo=codigo_externo.strip(),
-        defaults={"timestamp_gatillo": timestamp_gatillo},
-    )
+    existente = Batch.objects.filter(lote=lote, codigo_externo=codigo_externo.strip()).first()
+    if existente is not None:
+        return existente
+    # Robotic Systems: el batch nuevo recibe el número siguiente del lote. Se bloquea la fila del lote hasta el
+    # fin de la transacción de la ingesta, para que dos cámaras a la vez no tomen el mismo número.
+    with transaction.atomic():
+        Lote.objects.select_for_update().filter(pk=lote.pk).first()
+        batch, _creado = Batch.objects.get_or_create(
+            lote=lote,
+            codigo_externo=codigo_externo.strip(),
+            defaults={"timestamp_gatillo": timestamp_gatillo},
+        )
     return batch

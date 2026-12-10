@@ -23,6 +23,7 @@ ENCABEZADOS = [
     "Fecha y hora", "Lote", "Batch", "Identificador", "Receta", "Ángulo (°)",
     "Límite mínimo (°)", "Límite máximo (°)", "Umbral de alerta (°)", "Estado", "Alerta",
     "Operador a cargo",  # SC-01
+    "Código del batch (AZA)",  # Robotic Systems: «código que habla» (lote, receta, n.º, día y hora)
 ]
 SIN_OPERADOR = "Sin operador asignado"
 _PELIGROSOS = ("=", "+", "-", "@", "\t", "\r")  # Excel los interpreta como fórmula
@@ -55,6 +56,7 @@ def fila_de(inspeccion):
         inspeccion.estado.nombre,
         alerta.severidad.nombre if alerta else "",
         neutralizar(inspeccion.operador.nombre_completo) if inspeccion.operador_id else SIN_OPERADOR,
+        neutralizar(inspeccion.batch.codigo),
     ]
 
 

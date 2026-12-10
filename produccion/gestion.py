@@ -18,6 +18,7 @@ from django.utils import timezone
 from auditoria.servicios import AccionAuditoria, instantanea, registrar
 
 from . import asignaciones
+from .codigos import codigo_de_lote
 from .errores import OperacionNoPermitida
 from .models import EstadoLote, Lote, TipoEventoLote
 from .servicios import registrar_evento_lote
@@ -29,11 +30,16 @@ __all__ = ["OperacionNoPermitida", "cerrar_lote", "crear_lote", "eliminar_lote"]
 
 
 def crear_lote(codigo, receta, usuario, por, request=None):
-    """Abre un lote nuevo con una receta habilitada. `usuario` es el operador a cargo (opcional)."""
+    """Abre un lote nuevo con una receta habilitada. `usuario` es el operador a cargo (opcional).
+
+    Sin código, se genera uno «que habla» con la receta y la fecha (Robotic Systems): R06-20261209-01.
+    """
     if not receta.habilitada:
         raise OperacionNoPermitida(f"La receta {receta.codigo} está deshabilitada: no admite lotes nuevos.")
 
     with transaction.atomic():
+        if not codigo:
+            codigo = codigo_de_lote(receta)
         lote = Lote.objects.create(codigo=codigo, receta=receta, usuario=usuario)
         registrar_evento_lote(lote, TipoEventoLote.APERTURA, usuario=por, ocurrido_en=lote.fecha_inicio)
         registrar(por, AccionAuditoria.CREACION, "lote", lote.pk,
