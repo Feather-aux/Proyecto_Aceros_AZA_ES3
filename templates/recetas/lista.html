@@ -35,6 +35,8 @@
             <th scope="col" class="text-end">Espesor (mm)</th>
             <th scope="col">Materialidad</th>
             <th scope="col" class="text-end">Límites (°)</th>
+            <th scope="col" class="text-end">Ideal (°)</th>
+            <th scope="col" class="text-end">km / palanquilla</th>
             <th scope="col">Estado</th>
             <th scope="col" class="text-end">Lotes</th>
             <th scope="col">Modificada</th>
@@ -48,6 +50,8 @@
               <td class="text-end">{{ receta.espesor_mm }}</td>
               <td>{{ receta.materialidad }}</td>
               <td class="text-end text-nowrap">{{ receta.limite_min }} – {{ receta.limite_max }}</td>
+              <td class="text-end">{{ receta.angulo_ideal }}</td>
+              <td class="text-end">{{ receta.rendimiento_km|default:"—" }}</td>
               <td>
                 {% if receta.habilitada %}
                   <span class="badge text-bg-success">Habilitada</span>

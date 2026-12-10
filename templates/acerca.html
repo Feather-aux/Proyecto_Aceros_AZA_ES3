@@ -1,0 +1,18 @@
+{% extends plantilla_base %}
+{% comment %}
+«Acerca de» (retroalimentación escrita de Robotic Systems). Con sesión usa el marco de la aplicación;
+sin sesión, el marco base. El contenido va en los dos bloques para servir con ambos marcos.
+{% endcomment %}
+
+{% block titulo %}Acerca de · Aceros AZA{% endblock %}
+
+{% block pagina %}{% include "_acerca_contenido.html" %}{% endblock %}
+
+{% block contenido %}
+  {% if user.is_authenticated %}{{ block.super }}{% else %}
+  <main class="container py-5" id="contenido" style="max-width: 52rem;">
+    {% include "_acerca_contenido.html" %}
+    <p class="mt-4"><a href="{% url 'login' %}">Volver al inicio de sesión</a></p>
+  </main>
+  {% endif %}
+{% endblock %}

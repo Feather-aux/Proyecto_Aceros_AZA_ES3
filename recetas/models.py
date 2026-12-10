@@ -7,6 +7,8 @@ Una receta nunca se borra: se deshabilita (RN-03). Los lotes que ya la usan
 la conservan; solo se impide crear lotes nuevos con ella.
 """
 
+from decimal import ROUND_HALF_UP, Decimal
+
 from django.db import models
 from django.db.models import F, Q
 
@@ -36,6 +38,11 @@ class RecetaManager(models.Manager):
         return super().get_queryset().select_related("estado")
 
 
+def centro_del_rango(minimo, maximo):
+    """Ángulo ideal por defecto: el centro del rango de tolerancia, con 2 decimales."""
+    return ((Decimal(minimo) + Decimal(maximo)) / 2).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
 class Receta(models.Model):
     """Parámetros de una producción: espesor, materialidad y límites de tolerancia angular (RF-09)."""
 
@@ -46,6 +53,11 @@ class Receta(models.Model):
     # Ángulos en grados. Decimal, no float: 170.00 se guarda exacto (la inspección copia estos valores, RN-02).
     limite_min = models.DecimalField("límite mínimo (°)", max_digits=6, decimal_places=2)
     limite_max = models.DecimalField("límite máximo (°)", max_digits=6, decimal_places=2)
+    # Robotic Systems (9-12-2026): la receta también define el ángulo ideal de salida y el rendimiento de la
+    # palanquilla. Si no se indica el ángulo ideal, se usa el centro del rango (lo calcula save()).
+    angulo_ideal = models.DecimalField("ángulo ideal de salida (°)", max_digits=6, decimal_places=2, blank=True)
+    rendimiento_km = models.DecimalField("rendimiento (km de alambrón por palanquilla)", max_digits=6,
+                                         decimal_places=2, null=True, blank=True)
     # PROTECT: la base de datos impide borrar un estado que esté en uso.
     estado = models.ForeignKey(EstadoReceta, on_delete=models.PROTECT, related_name="recetas")
     modificada_en = models.DateTimeField("modificada en", auto_now=True)
@@ -72,6 +84,16 @@ class Receta(models.Model):
                 name="ck_receta_espesor_positivo",
                 violation_error_message="El espesor debe ser mayor que 0.",
             ),
+            models.CheckConstraint(
+                condition=Q(angulo_ideal__gte=F("limite_min"), angulo_ideal__lte=F("limite_max")),
+                name="ck_receta_angulo_ideal",
+                violation_error_message="El ángulo ideal debe estar entre el límite mínimo y el máximo.",
+            ),
+            models.CheckConstraint(
+                condition=Q(rendimiento_km__isnull=True) | Q(rendimiento_km__gt=0),
+                name="ck_receta_rendimiento_positivo",
+                violation_error_message="El rendimiento debe ser mayor que 0.",
+            ),
         ]
 
     def __str__(self):
@@ -87,6 +109,8 @@ class Receta(models.Model):
         # Un único lugar de normalización: "r-06 " y "R-06" son el mismo código.
         self.codigo = self.codigo.strip().upper()
         self.materialidad = " ".join(self.materialidad.split()).upper()
+        if self.angulo_ideal is None and self.limite_min is not None and self.limite_max is not None:
+            self.angulo_ideal = centro_del_rango(self.limite_min, self.limite_max)
         if self.estado_id is None:  # por defecto, una receta nueva queda habilitada
             self.estado = EstadoReceta.objects.get(nombre=EstadoReceta.HABILITADA)
         super().save(*args, **kwargs)

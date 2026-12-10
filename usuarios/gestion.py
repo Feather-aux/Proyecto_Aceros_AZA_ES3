@@ -179,3 +179,30 @@ def actualizar_politica_usuario(usuario, max_intentos, minutos_bloqueo, desbloqu
         registrar(por, AccionAuditoria.MODIFICACION, "usuario", usuario.pk,
                   antes=antes, despues=instantanea(usuario, campos), request=request)
     return usuario
+
+
+# ---------- Desbloqueo rápido (retroalimentación escrita de Robotic Systems) ----------
+
+def puede_desbloquear(quien, cuenta):
+    """El Administrador desbloquea cualquier cuenta; el Supervisor de turno, las de Operador.
+
+    Así un operador bloqueado no detiene la línea esperando al Administrador, y un Supervisor no puede
+    levantar el bloqueo de cuentas con más permisos que las de su equipo.
+    """
+    if quien.rol.nombre == Rol.ADMINISTRADOR:
+        return True
+    return quien.rol.nombre == Rol.SUPERVISOR and cuenta.rol.nombre == Rol.OPERADOR
+
+
+def desbloquear(usuario, por, request=None):
+    """Levanta el bloqueo vigente y borra los intentos fallidos. Queda en la auditoría con quién lo hizo."""
+    campos = ["intentos_fallidos", "bloqueado_hasta"]
+    with transaction.atomic():
+        usuario = Usuario.objects.select_for_update().get(pk=usuario.pk)
+        antes = instantanea(usuario, campos)
+        usuario.intentos_fallidos = 0
+        usuario.bloqueado_hasta = None
+        usuario.save(update_fields=campos)
+        registrar(por, AccionAuditoria.MODIFICACION, "usuario", usuario.pk,
+                  antes=antes, despues=instantanea(usuario, campos), request=request)
+    return usuario

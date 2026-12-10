@@ -1,0 +1,84 @@
+{% extends "layout/app.html" %}
+
+{% block titulo %}Seguridad de acceso · Aceros AZA{% endblock %}
+
+{% block pagina %}
+<h1 class="h3 mb-1">Seguridad de acceso</h1>
+<p class="text-muted">Cuentas bloqueadas por intentos fallidos e intentos de las últimas {{ horas }} horas. Cada bloqueo
+  también se avisa por correo a Supervisores y Administradores. Los límites se ajustan en
+  {% if user.rol.nombre == "Administrador" %}<a href="{% url 'politica_acceso' %}">Política de acceso</a>{% else %}«Política de acceso» (Administrador){% endif %}.</p>
+
+<section class="card shadow-sm mb-4" aria-labelledby="titulo-bloqueadas">
+  <div class="card-header bg-white"><h2 class="h5 mb-0" id="titulo-bloqueadas">Cuentas bloqueadas ahora
+    <span class="badge {% if bloqueadas %}text-bg-danger{% else %}text-bg-success{% endif %}">{{ bloqueadas|length }}</span></h2></div>
+  <div class="card-body">
+    {% if bloqueadas %}
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead class="table-light"><tr><th scope="col">Persona</th><th scope="col">Rol</th><th scope="col">Intentos</th>
+          <th scope="col">Bloqueada hasta</th><th scope="col"><span class="visually-hidden">Acción</span></th></tr></thead>
+        <tbody>
+        {% for fila in bloqueadas %}
+          <tr>
+            <td>{{ fila.cuenta.nombre_completo }}<br><small class="text-muted">{{ fila.cuenta.email }}</small></td>
+            <td>{{ fila.cuenta.rol }}</td>
+            <td>{{ fila.cuenta.intentos_fallidos }}</td>
+            <td>{{ fila.cuenta.bloqueado_hasta|date:"H:i" }}</td>
+            <td class="text-end">
+              {% if fila.puede %}
+              <form method="post" action="{% url 'desbloquear_usuario' fila.cuenta.pk %}" class="mb-0"
+                    data-confirmar="¿Desbloquear la cuenta de {{ fila.cuenta.nombre_completo }}? Podrá iniciar sesión de inmediato."
+                    data-confirmar-boton="Desbloquear">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-success btn-sm">Desbloquear</button>
+              </form>
+              {% else %}<span class="small text-muted">Solo el Administrador</span>{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    {% else %}
+      <p class="mb-0 text-muted">No hay cuentas bloqueadas.</p>
+    {% endif %}
+  </div>
+</section>
+
+<div class="row g-4">
+  <section class="col-lg-4" aria-labelledby="titulo-ip">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white"><h2 class="h5 mb-0" id="titulo-ip">Intentos fallidos por IP</h2></div>
+      <div class="card-body">
+        <p class="small text-muted">{{ total_fallidos }} intento(s) fallido(s) en {{ horas }} h. Una IP con muchos intentos
+          sobre varios correos suele ser alguien probando contraseñas.</p>
+        {% if por_ip %}
+          <table class="table table-sm mb-0"><thead class="table-light"><tr><th scope="col">IP</th><th scope="col" class="text-end">Intentos</th><th scope="col" class="text-end">Correos</th></tr></thead>
+            <tbody>{% for fila in por_ip %}<tr><td>{{ fila.ip }}</td><td class="text-end">{{ fila.intentos }}</td><td class="text-end">{{ fila.correos }}</td></tr>{% endfor %}</tbody></table>
+        {% else %}<p class="mb-0 text-muted">Sin intentos fallidos.</p>{% endif %}
+      </div>
+    </div>
+  </section>
+  <section class="col-lg-8" aria-labelledby="titulo-eventos">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white"><h2 class="h5 mb-0" id="titulo-eventos">Últimos eventos</h2></div>
+      <div class="card-body">
+        {% if eventos %}
+          <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+            <thead class="table-light"><tr><th scope="col">Hora</th><th scope="col">Evento</th><th scope="col">Correo escrito</th><th scope="col">IP</th><th scope="col">Detalle</th></tr></thead>
+            <tbody>
+            {% for evento in eventos %}
+              <tr>
+                <td class="text-nowrap">{{ evento.creado_en|date:"d-m H:i:s" }}</td>
+                <td>{% if evento.tipo == "Cuenta bloqueada" %}<span class="badge text-bg-danger">{{ evento.tipo }}</span>{% else %}{{ evento.tipo }}{% endif %}</td>
+                <td>{{ evento.correo }}</td>
+                <td>{{ evento.ip|default:"—" }}</td>
+                <td class="small">{{ evento.detalle }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table></div>
+        {% else %}<p class="mb-0 text-muted">Sin eventos.</p>{% endif %}
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

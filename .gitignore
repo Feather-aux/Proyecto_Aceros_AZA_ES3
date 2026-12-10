@@ -11,3 +11,6 @@ staticfiles/
 
 # Cola local del simulador (módulo 7): datos de cada equipo, no del repositorio
 cola_simulador*.sqlite3
+
+# Commit desplegado (lo escribe el workflow de despliegue)
+COMMIT

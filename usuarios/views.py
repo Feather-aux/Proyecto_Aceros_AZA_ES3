@@ -4,12 +4,15 @@ Las vistas son delgadas: reciben la petición, usan el formulario y responden.
 Las reglas viven en servicios.py, recuperacion.py y gestion.py.
 """
 
+from datetime import timedelta
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -29,8 +32,8 @@ from .forms import (
     FormularioPoliticaUsuario,
     FormularioSolicitudRecuperacion,
 )
-from .models import PoliticaAcceso, Usuario
-from .permisos import SOLO_ADMINISTRADOR, es_operador, rol_requerido
+from .models import EventoAcceso, PoliticaAcceso, Usuario
+from .permisos import SOLO_ADMINISTRADOR, SUPERVISION, es_operador, rol_requerido
 
 USUARIOS_POR_PAGINA = 25
 
@@ -299,3 +302,39 @@ def cambiar_mi_contrasena(request):
     else:
         formulario = FormularioCambiarMiContrasena(request.user)
     return render(request, "usuarios/cambiar_contrasena.html", {"formulario": formulario})
+
+
+# ---------- Seguridad de acceso (retroalimentación escrita de Robotic Systems) ----------
+
+HORAS_EVENTOS = 24
+
+
+@rol_requerido(*SUPERVISION)
+def seguridad_acceso(request):
+    """Cuentas bloqueadas ahora (con desbloqueo rápido) e intentos fallidos de las últimas 24 horas."""
+    ahora = timezone.now()
+    desde = ahora - timedelta(hours=HORAS_EVENTOS)
+    bloqueadas = [
+        {"cuenta": cuenta, "puede": gestion.puede_desbloquear(request.user, cuenta)}
+        for cuenta in Usuario.objects.filter(bloqueado_hasta__gt=ahora).order_by("bloqueado_hasta")
+    ]
+    eventos = EventoAcceso.objects.filter(creado_en__gte=desde).select_related("usuario")
+    por_ip = (eventos.filter(tipo=EventoAcceso.FALLIDO).exclude(ip=None).values("ip")
+              .annotate(intentos=Count("id"), correos=Count("correo", distinct=True))
+              .order_by("-intentos")[:10])
+    return render(request, "usuarios/gestion/seguridad_acceso.html", {
+        "bloqueadas": bloqueadas, "eventos": eventos[:100], "por_ip": por_ip, "horas": HORAS_EVENTOS,
+        "total_fallidos": eventos.filter(tipo=EventoAcceso.FALLIDO).count(),
+    })
+
+
+@rol_requerido(*SUPERVISION)
+@require_POST
+def desbloquear_usuario(request, pk):
+    """Desbloqueo rápido: el Supervisor (cuentas de Operador) o el Administrador (cualquier cuenta)."""
+    cuenta = get_object_or_404(Usuario, pk=pk)
+    if not gestion.puede_desbloquear(request.user, cuenta):
+        raise PermissionDenied("Un Supervisor solo puede desbloquear cuentas de Operador.")
+    gestion.desbloquear(cuenta, por=request.user, request=request)
+    messages.success(request, f"Se desbloqueó la cuenta de {cuenta.nombre_completo}. Ya puede iniciar sesión.")
+    return redirect("seguridad_acceso")

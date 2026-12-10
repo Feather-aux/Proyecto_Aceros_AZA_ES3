@@ -29,6 +29,11 @@ class FormularioReceta(forms.Form):
     )
     limite_min = _campo_decimal("Límite mínimo (°)", Decimal(0), ANGULO_MAXIMO, AYUDA_ANGULO)
     limite_max = _campo_decimal("Límite máximo (°)", Decimal(0), ANGULO_MAXIMO, AYUDA_ANGULO)
+    # Robotic Systems (9-12-2026): ángulo ideal de salida y rendimiento de la palanquilla.
+    angulo_ideal = _campo_decimal("Ángulo ideal de salida (°)", Decimal(0), ANGULO_MAXIMO,
+                                  "El ángulo en que conviene que salga la cabeza del alambrón; dentro de los límites.")
+    rendimiento_km = _campo_decimal("Rendimiento (km por palanquilla)", Decimal("0.01"), Decimal("9999.99"),
+                                    "Kilómetros de alambrón que rinde una palanquilla de 12 m con esta receta.")
 
     def clean(self):
         """RN-01: el error se muestra junto al campo (CU-10, flujo alternativo 1)."""
@@ -37,6 +42,10 @@ class FormularioReceta(forms.Form):
         # Si algún límite ya tuvo error propio (vacío, fuera de rango), no está en `datos`.
         if minimo is not None and maximo is not None and minimo >= maximo:
             self.add_error("limite_min", "El límite mínimo debe ser menor que el límite máximo.")
+        ideal = datos.get("angulo_ideal")
+        if (ideal is not None and minimo is not None and maximo is not None and minimo < maximo
+                and not minimo <= ideal <= maximo):
+            self.add_error("angulo_ideal", "El ángulo ideal debe estar entre el límite mínimo y el máximo.")
         return datos
 
 
@@ -52,7 +61,8 @@ class FormularioNuevaReceta(FormularioReceta):
         widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
     )
 
-    field_order = ["codigo", "espesor_mm", "materialidad", "limite_min", "limite_max", "habilitada"]
+    field_order = ["codigo", "espesor_mm", "materialidad", "limite_min", "limite_max", "angulo_ideal",
+                   "rendimiento_km", "habilitada"]
 
     def clean_codigo(self):
         codigo = self.cleaned_data["codigo"].strip().upper()

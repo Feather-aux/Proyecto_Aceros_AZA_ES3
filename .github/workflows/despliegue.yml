@@ -35,7 +35,10 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Empaquetar la aplicación (sin pruebas, documentos ni historial)
-        run: zip -qr aplicacion.zip . -x '.git/*' '.github/*' 'tests/*' 'carga/*' 'docs/*' '*.md'
+        run: |
+          # El commit desplegado se muestra al pie de cada pantalla junto a la versión (Robotic Systems).
+          echo "${{ github.event.workflow_run.head_sha || github.sha }}" > COMMIT
+          zip -qr aplicacion.zip . -x '.git/*' '.github/*' 'tests/*' 'carga/*' 'docs/*' '*.md'
 
       - name: Publicar en App Service (Azure compila e instala requirements.txt)
         uses: azure/webapps-deploy@v3

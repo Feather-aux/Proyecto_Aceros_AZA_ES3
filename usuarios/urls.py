@@ -21,4 +21,7 @@ urlpatterns = [
     # Política de bloqueo por intentos fallidos (RNF-01 · Robotic Systems): global y por cuenta.
     path("usuarios/politica-acceso/", views.politica_acceso, name="politica_acceso"),
     path("usuarios/<int:pk>/acceso/", views.politica_usuario, name="politica_usuario"),
+    # Robotic Systems: avisos de seguridad y desbloqueo rápido por el Supervisor.
+    path("seguridad/", views.seguridad_acceso, name="seguridad_acceso"),
+    path("usuarios/<int:pk>/desbloquear/", views.desbloquear_usuario, name="desbloquear_usuario"),
 ]

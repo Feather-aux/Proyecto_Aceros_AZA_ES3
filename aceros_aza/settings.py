@@ -114,12 +114,21 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'aceros_aza.contexto.aplicacion',  # versión, autoría y avisos de seguridad (Robotic Systems)
             ],
         },
     },
 ]
 
 WSGI_APPLICATION = 'aceros_aza.wsgi.application'
+
+# Versión y autoría (retroalimentación escrita de Robotic Systems, 9-12-2026): se muestran al pie de cada
+# pantalla y en «Acerca de». El commit lo escribe el workflow de despliegue en el archivo COMMIT.
+APP_NOMBRE = "Sistema de Monitoreo y Trazabilidad del Trefilado"
+APP_VERSION = "1.5.0"
+_archivo_commit = BASE_DIR / "COMMIT"
+APP_COMMIT = (_archivo_commit.read_text().strip() if _archivo_commit.exists() else os.environ.get("APP_COMMIT", ""))[:7]
+APP_EQUIPO = ["Gustavo Quezada", "Tomás Zúñiga", "Miguel Celis"]
 
 
 # Database

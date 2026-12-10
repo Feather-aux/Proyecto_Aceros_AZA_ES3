@@ -16,7 +16,10 @@ from datetime import timedelta
 from django.contrib.auth import authenticate
 from django.utils import timezone
 
-from .models import PoliticaAcceso, Usuario
+from auditoria.servicios import ip_de
+
+from .avisos import avisar_bloqueo
+from .models import EventoAcceso, PoliticaAcceso, Usuario
 
 
 @dataclass(frozen=True)
@@ -69,8 +72,18 @@ def minutos_restantes(usuario, ahora):
     return max(1, math.ceil(segundos / 60))
 
 
-def _registrar_fallo(usuario, ahora):
-    """Suma un intento fallido y bloquea la cuenta si se llegó al máximo de SU política."""
+def _evento(tipo, correo, usuario=None, request=None, detalle=""):
+    """Deja constancia de un intento fallido o de un bloqueo (pantalla «Seguridad de acceso»)."""
+    return EventoAcceso.objects.create(tipo=tipo, correo=correo[:254], usuario=usuario,
+                                       ip=ip_de(request) if request is not None else None, detalle=detalle[:120])
+
+
+def _registrar_fallo(usuario, ahora, request=None):
+    """Suma un intento fallido y bloquea la cuenta si se llegó al máximo de SU política.
+
+    Cada fallo queda en EventoAcceso. Al bloquearse, además se avisa por correo al Supervisor y al
+    Administrador (retroalimentación escrita de Robotic Systems).
+    """
     if usuario.bloqueado_hasta is not None and usuario.bloqueado_hasta <= ahora:
         # Un bloqueo anterior ya venció: se parte de cero.
         usuario.intentos_fallidos = 0
@@ -78,9 +91,15 @@ def _registrar_fallo(usuario, ahora):
 
     politica = politica_de(usuario)
     usuario.intentos_fallidos += 1
-    if usuario.intentos_fallidos >= politica.max_intentos:
+    bloquea = usuario.intentos_fallidos >= politica.max_intentos
+    if bloquea:
         usuario.bloqueado_hasta = ahora + timedelta(minutes=politica.minutos_bloqueo)
     usuario.save(update_fields=["intentos_fallidos", "bloqueado_hasta"])
+    _evento(EventoAcceso.FALLIDO, usuario.email, usuario, request,
+            f"Intento {usuario.intentos_fallidos} de {politica.max_intentos}")
+    if bloquea:
+        _evento(EventoAcceso.BLOQUEO, usuario.email, usuario, request, f"{politica.minutos_bloqueo} minutos")
+        avisar_bloqueo(usuario, politica.minutos_bloqueo, ip_de(request) if request is not None else None, request)
 
 
 def _registrar_exito(usuario):
@@ -101,6 +120,7 @@ def autenticar(email, password, request=None, ahora=None):
 
     # 1. Una cuenta bloqueada se rechaza antes de mirar la contraseña (aunque sea correcta).
     if usuario is not None and esta_bloqueado(usuario, ahora):
+        _evento(EventoAcceso.FALLIDO, email, usuario, request, "Con la cuenta ya bloqueada")
         return ResultadoAcceso(bloqueado=True, minutos_restantes=minutos_restantes(usuario, ahora))
 
     # 2. Verificación de credenciales (también rechaza cuentas inactivas).
@@ -110,10 +130,12 @@ def autenticar(email, password, request=None, ahora=None):
         return ResultadoAcceso(usuario=autenticado)
 
     # 3. Falló. Si no existe la cuenta no hay nada que contar, pero la respuesta es idéntica.
+    #    El intento igual queda registrado: muchos correos inexistentes seguidos delatan un ataque.
     if usuario is None:
+        _evento(EventoAcceso.FALLIDO, email, None, request, "Correo no registrado")
         return ResultadoAcceso()
 
-    _registrar_fallo(usuario, ahora)
+    _registrar_fallo(usuario, ahora, request)
     if esta_bloqueado(usuario, ahora):
         return ResultadoAcceso(bloqueado=True, minutos_restantes=minutos_restantes(usuario, ahora))
     return ResultadoAcceso()
