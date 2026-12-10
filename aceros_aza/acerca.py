@@ -8,7 +8,7 @@ from django.shortcuts import render
 TECNOLOGIAS = [
     ("Django 6.1 y Django REST Framework", "aplicación web y API de ingesta"),
     ("PostgreSQL 17 (Azure Database for PostgreSQL)", "base de datos"),
-    ("Azure App Service, Gunicorn y WhiteNoise", "publicación en la nube"),
+    ("Azure Container Apps (Docker), Gunicorn y WhiteNoise", "publicación en la nube"),
     ("Bootstrap 5 y Chart.js", "interfaz y gráficos"),
     ("pytest, Playwright y Locust", "pruebas unitarias, de punta a punta y de carga"),
 ]

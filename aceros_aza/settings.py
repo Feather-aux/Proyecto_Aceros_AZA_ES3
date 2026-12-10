@@ -60,15 +60,30 @@ ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(","
 # Orígenes que pueden enviar formularios por HTTPS (Django compara el encabezado Origin con esta lista).
 CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if o]
 
-# Detrás del balanceador de Azure, la IP de la persona llega en X-Forwarded-For (la última entrada la agrega
-# Azure; las anteriores las puede inventar quien llama). Se activa sola en App Service.
-IP_DESDE_PROXY = os.environ.get("IP_DESDE_PROXY", "True" if os.environ.get("WEBSITE_HOSTNAME") else "False") == "True"
 
-# Azure App Service define WEBSITE_HOSTNAME (p. ej. aceros-aza.azurewebsites.net): se acepta solo,
-# así no hay que repetir el nombre del sitio en ALLOWED_HOSTS y CSRF_TRUSTED_ORIGINS.
-if os.environ.get("WEBSITE_HOSTNAME"):
-    ALLOWED_HOSTS.append(os.environ["WEBSITE_HOSTNAME"])
-    CSRF_TRUSTED_ORIGINS.append(f"https://{os.environ['WEBSITE_HOSTNAME']}")
+def _sitio_en_azure():
+    """Nombre público que Azure le da a la aplicación, o "" fuera de Azure.
+
+    App Service define WEBSITE_HOSTNAME (aceros-aza.azurewebsites.net). Container Apps define
+    CONTAINER_APP_NAME y CONTAINER_APP_ENV_DNS_SUFFIX, que juntos forman
+    aceros-aza.<entorno>.canadacentral.azurecontainerapps.io.
+    """
+    if os.environ.get("WEBSITE_HOSTNAME"):
+        return os.environ["WEBSITE_HOSTNAME"]
+    app, sufijo = os.environ.get("CONTAINER_APP_NAME"), os.environ.get("CONTAINER_APP_ENV_DNS_SUFFIX")
+    return f"{app}.{sufijo}" if app and sufijo else ""
+
+
+SITIO_AZURE = _sitio_en_azure()
+
+# Detrás del balanceador de Azure, la IP de la persona llega en X-Forwarded-For (la última entrada la agrega
+# Azure; las anteriores las puede inventar quien llama). Se activa sola en Azure.
+IP_DESDE_PROXY = os.environ.get("IP_DESDE_PROXY", "True" if SITIO_AZURE else "False") == "True"
+
+# En Azure el nombre del sitio se acepta solo, así no hay que repetirlo en ALLOWED_HOSTS y CSRF_TRUSTED_ORIGINS.
+if SITIO_AZURE:
+    ALLOWED_HOSTS.append(SITIO_AZURE)
+    CSRF_TRUSTED_ORIGINS.append(f"https://{SITIO_AZURE}")
 
 
 # Application definition
@@ -202,7 +217,7 @@ STORAGES = {
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
 }
 
-# Registro de la aplicación: todo a la consola, que en Azure es el «Log stream» de App Service.
+# Registro de la aplicación: todo a la consola, que en Azure es la «Secuencia de registro» (Log stream).
 # Así se ven, por ejemplo, las fallas del correo de recuperación (usuarios.recuperacion).
 LOGGING = {
     "version": 1,
@@ -258,7 +273,7 @@ ACCESO_MAX_INTENTOS = entero_de_entorno("ACCESO_MAX_INTENTOS", 5, INTENTOS_MIN, 
 ACCESO_MINUTOS_BLOQUEO = entero_de_entorno("ACCESO_MINUTOS_BLOQUEO", 15, MINUTOS_MIN, MINUTOS_MAX)
 
 # --- HTTPS en producción (ES2 §6.1, RNF-02) ---
-# HTTPS=True solo en el servidor (Azure App Service). En desarrollo y en las pruebas no hay HTTPS.
+# HTTPS=True solo en el servidor (Azure). En desarrollo y en las pruebas no hay HTTPS.
 HTTPS = os.environ.get("HTTPS", "False") == "True"
 SECURE_SSL_REDIRECT = HTTPS  # una petición por http:// se redirige a https://
 # /salud/ no se redirige: el Health check de Azure no sigue redirecciones y las cuenta como falla.
@@ -272,7 +287,7 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = HTTPS
 # Sin esto, Django creería que todo llega por http:// y redirigiría sin fin.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https") if HTTPS else None
 # W021 pide inscribir el dominio en la lista «HSTS preload» de los navegadores. Eso solo
-# puede hacerlo el dueño del dominio principal; un *.azurewebsites.net no se puede inscribir.
+# puede hacerlo el dueño del dominio principal; un *.azurecontainerapps.io no se puede inscribir.
 SILENCED_SYSTEM_CHECKS = ["security.W021"]
 
 # --- API REST (Django REST Framework) ---

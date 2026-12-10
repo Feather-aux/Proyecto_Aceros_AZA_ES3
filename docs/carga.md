@@ -24,7 +24,7 @@ refresco de la pantalla (2 s).
 ## Cómo ejecutarla
 
 1. Instalar Locust (no va a producción): `pip install -r requirements-carga.txt`.
-2. Preparar la base **una vez** (en Azure: consola SSH de App Service o una terminal con `ARCHIVO_ENV=.env.nube`):
+2. Preparar la base **una vez** (en Azure: consola de Container Apps o una terminal con `ARCHIVO_ENV=.env.nube`):
 
    ```powershell
    $env:CARGA_CLAVE = "<clave larga solo para estas cuentas>"

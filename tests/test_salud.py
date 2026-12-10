@@ -1,4 +1,4 @@
-"""Ruta de salud /salud/ para el Health check de Azure App Service (Hoja de ruta M0 · RNF-11).
+"""Ruta de salud /salud/ para el Health check de Azure (Hoja de ruta M0 · RNF-11).
 
 Azure da por sana una instancia solo si /salud/ responde entre 200 y 299, sin seguir redirecciones.
 """

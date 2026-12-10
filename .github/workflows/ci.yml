@@ -139,3 +139,53 @@ jobs:
 
       - name: Pruebas de punta a punta (Playwright)
         run: pytest -m e2e tests/e2e
+
+  # Imagen de producción (Azure Container Apps): se construye con el Dockerfile y se arranca de verdad
+  # contra PostgreSQL. Si la imagen no migra, no sirve los estáticos o corre como root, el CI queda en rojo
+  # antes de que el despliegue la publique.
+  imagen:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: aza
+          POSTGRES_PASSWORD: aza
+          POSTGRES_DB: aceros_aza
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v5
+
+      - name: Construir la imagen
+        run: docker build -t aceros-aza:ci --build-arg COMMIT=${{ github.sha }} .
+
+      - name: La aplicación no corre como root
+        run: test "$(docker run --rm aceros-aza:ci id -u)" = "1000"
+
+      - name: Arrancar el contenedor (migra y levanta Gunicorn)
+        run: |
+          docker run -d --name aza --network host \
+            -e SECRET_KEY=clave-solo-para-ci -e DB_NAME=aceros_aza -e DB_USER=aza -e DB_PASSWORD=aza \
+            -e DB_HOST=localhost -e DB_PORT=5432 aceros-aza:ci
+
+      - name: Responde /salud/ y entrega los estáticos
+        run: |
+          for intento in $(seq 1 30); do
+            codigo=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/salud/) || true
+            [ "$codigo" = "200" ] && break
+            sleep 2
+          done
+          curl -sf http://localhost:8000/salud/
+          curl -sf -o /dev/null http://localhost:8000/static/css/aza.css
+          curl -s http://localhost:8000/acerca/ | grep -q "${GITHUB_SHA::7}"
+
+      - name: Registro del contenedor (si algo falló)
+        if: failure()
+        run: docker logs aza
