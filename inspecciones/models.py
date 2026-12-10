@@ -237,3 +237,28 @@ class Inspeccion(models.Model):
         self.id_externo = self.id_externo.strip()
         self.estado_origen = self.estado_origen.strip().upper()
         super().save(*args, **kwargs)
+
+
+class CapturaInspeccion(models.Model):
+    """Foto que eligió el dispositivo para esa inspección (Robotic Systems: visualización dual). Opcional.
+
+    Va en una tabla aparte para no tocar la tabla inspeccion, que es inmutable: la foto llega junto con la
+    inspección, en la misma transacción, y tampoco se edita después. Se guarda en la base (pocas decenas de KB
+    por batch) para que el respaldo de la base incluya también las fotos.
+    """
+
+    inspeccion = models.OneToOneField(Inspeccion, on_delete=models.PROTECT, primary_key=True,
+                                      related_name="captura")
+    imagen = models.BinaryField()
+    tipo = models.CharField("tipo MIME", max_length=20)
+    ancho = models.PositiveIntegerField()
+    alto = models.PositiveIntegerField()
+    peso_bytes = models.PositiveIntegerField()
+
+    class Meta:
+        db_table = "captura_inspeccion"
+        verbose_name = "captura de inspección"
+        verbose_name_plural = "capturas de inspección"
+
+    def __str__(self):
+        return f"Captura de la inspección {self.inspeccion_id} ({self.ancho}×{self.alto})"

@@ -9,6 +9,8 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
+from ..capturas import CapturaInvalida, decodificar
+
 # Mismos tamaños que las columnas de la base de datos: lo que pasa aquí, cabe allá.
 ANGULO_MAXIMO = Decimal("360")  # se acepta [0, 360), igual que ck_insp_angulo_rango
 
@@ -22,6 +24,18 @@ class InspeccionEntradaSerializer(serializers.Serializer):
     anguloGrados = serializers.DecimalField(max_digits=6, decimal_places=2, min_value=Decimal("0"))
     timestampCaptura = serializers.DateTimeField()
     estadoOrigen = serializers.CharField(max_length=12, required=False, allow_blank=True, default="")
+    # Robotic Systems (9-12-2026): foto elegida de la ráfaga, en base64 (JPEG o PNG, máx. 500 KB). Opcional.
+    imagenBase64 = serializers.CharField(required=False, allow_blank=True, default="", trim_whitespace=True,
+                                         max_length=700_000)
+
+    def validate_imagenBase64(self, valor):
+        """Devuelve (bytes, tipo, ancho, alto) o None si no vino imagen."""
+        if not valor:
+            return None
+        try:
+            return decodificar(valor)
+        except CapturaInvalida as error:
+            raise serializers.ValidationError(str(error)) from None
 
     def validate_anguloGrados(self, valor):
         if valor >= ANGULO_MAXIMO:
@@ -44,3 +58,7 @@ class InspeccionSalidaSerializer(serializers.Serializer):
     limiteMinAplicado = serializers.DecimalField(source="limite_min_aplicado", max_digits=6, decimal_places=2)
     limiteMaxAplicado = serializers.DecimalField(source="limite_max_aplicado", max_digits=6, decimal_places=2)
     registradaEn = serializers.DateTimeField(source="registrada_en")
+    conImagen = serializers.SerializerMethodField()
+
+    def get_conImagen(self, inspeccion):
+        return hasattr(inspeccion, "captura")

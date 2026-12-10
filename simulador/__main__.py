@@ -73,6 +73,8 @@ def crear_parser():
     p.add_argument("--solo-enviar", action="store_true",
                    help="No generar: solo enviar lo que quedó en la cola (por ejemplo, tras un corte de red).")
     p.add_argument("--estado", action="store_true", help="Mostrar el estado de la cola y salir.")
+    p.add_argument("--sin-imagen", action="store_true",
+                   help="No enviar la foto sintética de cada captura (por defecto se envía, ~20 KB por batch).")
     return p
 
 
@@ -111,6 +113,7 @@ class Simulador:
                 codigo_lote=a.lote, limite_min=a.limite_min, limite_max=a.limite_max, inicio=self.reloj(),
                 intervalo=timedelta(seconds=max(a.pausa, 1)), proporcion_rechazo=a.rechazo,
                 proporcion_cercano=a.cercano, primer_batch=cola.ultimo_batch(a.lote) + 1,
+                con_imagen=not a.sin_imagen,
             ), semilla=a.semilla)
             self.escribir(f"Simulador -> {self.cliente.url} · lote {a.lote} · límites {a.limite_min}–{a.limite_max}° · "
                           f"cola {a.cola} ({cola.cantidad()} pendientes)")

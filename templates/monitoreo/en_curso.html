@@ -34,31 +34,62 @@
     Sin datos para el lote actual.
   </div>
 
-  <div id="bloque-datos" class="card shadow-sm" {% if not ultimo %}hidden{% endif %}>
-    <div class="card-body">
-      <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-        <span class="display-4 fw-semibold" data-campo="angulo">{{ ultimo.angulo }}</span>
-        <span class="badge fs-6 text-bg-{{ ultimo.clase_estado|default:'secondary' }}" data-campo="estado">{{ ultimo.estado_texto }}</span>
+  {# Visualización dual (Robotic Systems, 9-12-2026): foto de la captura + gráfico del ángulo + datos. #}
+  <div id="bloque-datos" class="row g-3" {% if not ultimo %}hidden{% endif %}>
+    <section class="col-xl-4 col-lg-6" aria-labelledby="titulo-captura">
+      <div class="card shadow-sm h-100">
+        <div class="card-header bg-white"><h2 class="h6 mb-0" id="titulo-captura">Captura del batch</h2></div>
+        <div class="card-body d-flex align-items-center justify-content-center aza-captura">
+          <img id="captura-imagen" class="img-fluid rounded" alt="Foto de la salida de la cabeza del alambrón en el batch {{ ultimo.batch }}"
+               {% if ultimo.captura_url %}src="{{ ultimo.captura_url }}"{% else %}hidden{% endif %}>
+          <p id="captura-vacia" class="text-muted small mb-0 text-center" {% if ultimo.captura_url %}hidden{% endif %}>
+            El sistema de captura no envió foto para este resultado.</p>
+        </div>
       </div>
-      <dl class="row mb-0">
-        <dt class="col-sm-3">Hora de captura</dt>
-        <dd class="col-sm-9"><span data-campo="fecha">{{ ultimo.fecha }}</span> <span data-campo="hora">{{ ultimo.hora }}</span></dd>
-        <dt class="col-sm-3">Lote / batch</dt>
-        <dd class="col-sm-9"><span data-campo="lote">{{ ultimo.lote }}</span> / <span data-campo="batch">{{ ultimo.batch }}</span></dd>
-        <dt class="col-sm-3">Operador a cargo</dt>
-        <dd class="col-sm-9" data-campo="operador">{{ ultimo.operador }}</dd>
-        <dt class="col-sm-3">Receta</dt>
-        <dd class="col-sm-9" data-campo="receta">{{ ultimo.receta }}</dd>
-        <dt class="col-sm-3">Límites aplicados</dt>
-        <dd class="col-sm-9" data-campo="limites">{{ ultimo.limites }}</dd>
-      </dl>
-      <a class="btn btn-outline-secondary btn-sm mt-3" data-campo="detalle"
-          {% if ultimo.ver_detalle %}href="{% url 'monitoreo:detalle' ultimo.id %}"{% else %}hidden{% endif %}>Ver detalle</a>
-    </div>
+    </section>
+
+    <section class="col-xl-5 col-lg-6" aria-labelledby="titulo-grafico">
+      <div class="card shadow-sm h-100">
+        <div class="card-header bg-white"><h2 class="h6 mb-0" id="titulo-grafico">Ángulo de salida · últimos resultados del lote</h2></div>
+        <div class="card-body">
+          <div style="position: relative; height: 16rem;">
+            <canvas id="grafico-en-vivo" role="img" aria-label="Gráfico de líneas: ángulo de salida de los últimos batches, con la banda de la receta y el ángulo ideal"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="col-xl-3" aria-labelledby="titulo-datos">
+      <div class="card shadow-sm h-100">
+        <div class="card-header bg-white"><h2 class="h6 mb-0" id="titulo-datos">Resultado</h2></div>
+        <div class="card-body">
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <span class="display-5 fw-semibold" data-campo="angulo">{{ ultimo.angulo }}</span>
+            <span class="badge fs-6 text-bg-{{ ultimo.clase_estado|default:'secondary' }}" data-campo="estado">{{ ultimo.estado_texto }}</span>
+          </div>
+          <dl class="mb-0 small">
+            <dt>Hora de captura</dt>
+            <dd><span data-campo="fecha">{{ ultimo.fecha }}</span> <span data-campo="hora">{{ ultimo.hora }}</span></dd>
+            <dt>Lote / batch</dt>
+            <dd><span data-campo="lote">{{ ultimo.lote }}</span> / <span data-campo="batch">{{ ultimo.batch }}</span></dd>
+            <dt>Operador a cargo</dt>
+            <dd data-campo="operador">{{ ultimo.operador }}</dd>
+            <dt>Receta</dt>
+            <dd data-campo="receta">{{ ultimo.receta }}</dd>
+            <dt>Límites aplicados</dt>
+            <dd data-campo="limites">{{ ultimo.limites }}</dd>
+          </dl>
+          <a class="btn btn-outline-secondary btn-sm mt-2" data-campo="detalle"
+              {% if ultimo.ver_detalle %}href="{% url 'monitoreo:detalle' ultimo.id %}"{% else %}hidden{% endif %}>Ver detalle</a>
+        </div>
+      </div>
+    </section>
   </div>
 
   <output class="d-block small mt-2 mb-0 text-muted" id="estado-conexion">Se actualiza automáticamente cada {{ refresco_s }} segundos.</output>
 </div>
 
+{{ ultimo.grafico|json_script:"datos-grafico-en-vivo" }}
+<script src="{% static 'js/chart.umd.min.js' %}"></script>
 <script src="{% static 'js/monitoreo.js' %}"></script>
 {% endblock %}

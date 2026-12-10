@@ -52,6 +52,8 @@ class ConfiguracionGenerador:
     # Prefijo del código de batch. Otra fuente de datos (p. ej. generar_datos_demo) usa uno distinto:
     # si dos fuentes generan el mismo código en el mismo lote, la API responde 409 y la medición se pierde.
     prefijo_batch: str = "B-"
+    # Robotic Systems (9-12-2026): enviar también una foto sintética de la captura (visualización dual).
+    con_imagen: bool = False
 
     def __post_init__(self):
         self.limite_min = redondear(self.limite_min)
@@ -148,7 +150,7 @@ class Generador:
         angulo = self.angulo(self.elegir_tipo())
         dentro = c.limite_min <= angulo <= c.limite_max
         codigo_batch = f"{c.prefijo_batch}{numero:06d}"  # máx. 30 + 6 = 36 caracteres (columna: 40)
-        return {
+        resultado = {
             "idExterno": f"{codigo_batch}-1",  # una inspección por batch (supuesto ES1)
             "codigoLote": c.codigo_lote,
             "codigoBatch": codigo_batch,
@@ -156,6 +158,11 @@ class Generador:
             "timestampCaptura": (capturada_en or c.inicio + (numero - c.primer_batch) * c.intervalo).isoformat(),
             "estadoOrigen": ORIGEN_OK if dentro else ORIGEN_NOK,
         }
+        if c.con_imagen:
+            from .imagen import en_base64  # Pillow solo hace falta si se piden fotos
+
+            resultado["imagenBase64"] = en_base64(angulo, c.limite_min, c.limite_max, codigo_batch)
+        return resultado
 
     def generar(self, cantidad):
         """Lista con los próximos `cantidad` resultados."""

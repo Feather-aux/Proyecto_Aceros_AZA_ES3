@@ -13,6 +13,7 @@ import pytest
 from django.urls import URLPattern, URLResolver, get_resolver, reverse
 from django.utils import timezone
 
+from inspecciones.models import CapturaInspeccion
 from produccion.models import AsignacionTurno
 from recetas.models import Receta
 from tests.datos_monitoreo import crear_inspeccion, crear_lote
@@ -45,6 +46,7 @@ MATRIZ = {
     "monitoreo:ultimo_json": ("GET", TODOS, None),
     "monitoreo:historial": ("GET", TODOS, None),
     "monitoreo:detalle": ("GET", TODOS, "inspeccion"),
+    "monitoreo:captura": ("GET", TODOS, "inspeccion"),        # Robotic Systems: foto de la captura
     "alertas:lista": ("GET", TODOS, None),
     "alertas:visualizar": ("POST", TODOS, "alerta"),
     "alertas:umbral": ("GET", SUPERVISION, None),
@@ -118,6 +120,8 @@ def planta():
     inspeccion = crear_inspeccion(batch, 195)  # 195° está fuera de 170-190: crea una alerta
     inspeccion.asignacion, inspeccion.operador = turno, operadora
     inspeccion.save(update_fields=["asignacion", "operador"])
+    CapturaInspeccion.objects.create(inspeccion=inspeccion, imagen=b"\x89PNG", tipo="image/png",
+                                     ancho=1, alto=1, peso_bytes=4)  # Robotic Systems: foto de la captura
     return {
         OPE: operadora, SUP: usuario(SUP, "sup@aza.cl"), ADM: usuario(ADM, "adm@aza.cl"),
         "usuario": operadora, "lote": lote, "turno": turno, "inspeccion": inspeccion,

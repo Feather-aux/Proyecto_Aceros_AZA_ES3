@@ -23,7 +23,7 @@ from produccion.asignaciones import asignacion_vigente
 from produccion.models import Lote
 from produccion.servicios import LoteCerrado, obtener_o_crear_batch
 
-from .models import EstadoInspeccion, Inspeccion
+from .models import CapturaInspeccion, EstadoInspeccion, Inspeccion
 
 __all__ = [
     "ErrorIngesta", "InspeccionDuplicada", "LoteCerrado", "LoteInexistente",
@@ -100,7 +100,7 @@ def calcular_estado(angulo, limite_min=None, limite_max=None):
 
 
 def registrar_inspeccion(*, codigo_lote, codigo_batch, id_externo, angulo_grados, capturada_en,
-                         estado_origen="", token=None):
+                         estado_origen="", token=None, captura=None):
     """Registra una inspección recibida del sistema de captura y devuelve un ResultadoIngesta.
 
     Los datos llegan ya validados en tipo y formato por la API (RF-07): angulo_grados es
@@ -156,5 +156,9 @@ def registrar_inspeccion(*, codigo_lote, codigo_batch, id_externo, angulo_grados
                 raise  # fue otra restricción (p. ej. ángulo fuera de rango): error real
             raise InspeccionDuplicada(existente) from None
 
+        if captura is not None:  # Robotic Systems: foto opcional, ya validada (capturas.decodificar)
+            contenido, tipo, ancho, alto = captura
+            CapturaInspeccion.objects.create(inspeccion=inspeccion, imagen=contenido, tipo=tipo,
+                                             ancho=ancho, alto=alto, peso_bytes=len(contenido))
         alertas = evaluar_alertas(inspeccion)  # misma transacción: si falla, no queda la inspección
         return ResultadoIngesta(inspeccion=inspeccion, alertas=alertas)
