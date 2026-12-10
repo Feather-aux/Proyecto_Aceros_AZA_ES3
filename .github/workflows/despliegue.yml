@@ -1,11 +1,18 @@
-# Despliegue continuo en Azure App Service (módulo final M12).
+# Despliegue continuo en Azure Container Apps (módulo final M12).
 # Corre solo cuando el CI terminó en verde sobre main: lo que no pasa las pruebas no llega a producción.
 # También se puede lanzar a mano desde la pestaña Actions («Run workflow»).
 #
-# Configuración (una vez, en GitHub → Settings → Secrets and variables → Actions):
-#   - Variable AZURE_WEBAPP_NAME: nombre de la aplicación en Azure (p. ej. aceros-aza).
-#   - Secreto AZURE_WEBAPP_PUBLISH_PROFILE: el «perfil de publicación» descargado desde el portal.
-# Mientras la variable no exista, el trabajo se salta (no queda en rojo).
+# Por qué Container Apps y no App Service: la suscripción Azure for Students tiene cuota 0 de App Service
+# (F1 y B1, en todas las regiones permitidas) y no admite pedir más (docs/despliegue_azure.md).
+#
+# Flujo: 1) construye la imagen con el Dockerfile y la sube a GitHub Container Registry (ghcr.io);
+#        2) inicia sesión en Azure SIN contraseñas (OpenID Connect con una identidad administrada);
+#        3) crea una revisión nueva de la aplicación con esa imagen; 4) espera a que /salud/ responda 200.
+#
+# Configuración (una vez, en GitHub → Settings → Secrets and variables → Actions → Variables):
+#   AZURE_CONTAINERAPP_NAME, AZURE_RESOURCE_GROUP, AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID.
+# Ninguna es secreta: con OpenID Connect no se guarda ninguna clave en GitHub.
+# Mientras AZURE_CONTAINERAPP_NAME no exista, el trabajo se salta (no queda en rojo).
 name: Despliegue
 
 on:
@@ -19,38 +26,71 @@ concurrency:
   group: despliegue-produccion
   cancel-in-progress: false   # un despliegue a la vez, sin cortar uno a medias
 
+permissions:
+  contents: read
+  packages: write   # subir la imagen a ghcr.io con el token del propio workflow
+  id-token: write   # pedir a GitHub el token OpenID Connect que Azure acepta en lugar de una contraseña
+
 jobs:
   azure:
     if: >-
-      vars.AZURE_WEBAPP_NAME != '' &&
+      vars.AZURE_CONTAINERAPP_NAME != '' &&
       (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
-    environment:
-      name: produccion
-      url: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
+    environment: produccion
+    env:
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - name: Descargar exactamente el commit que pasó el CI
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ env.COMMIT }}
 
-      - name: Empaquetar la aplicación (sin pruebas, documentos ni historial)
+      - name: Nombre de la imagen (ghcr.io exige minúsculas)
+        run: echo "IMAGEN=ghcr.io/${GITHUB_REPOSITORY,,}:${COMMIT}" >> "$GITHUB_ENV"
+
+      - name: Construir y subir la imagen a ghcr.io
         run: |
-          # El commit desplegado se muestra al pie de cada pantalla junto a la versión (Robotic Systems).
-          echo "${{ github.event.workflow_run.head_sha || github.sha }}" > COMMIT
-          zip -qr aplicacion.zip . -x '.git/*' '.github/*' 'tests/*' 'carga/*' 'docs/*' '*.md'
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker build -t "$IMAGEN" --build-arg COMMIT="$COMMIT" .
+          docker push "$IMAGEN"
 
-      - name: Publicar en App Service (Azure compila e instala requirements.txt)
-        uses: azure/webapps-deploy@v3
+      - name: Iniciar sesión en Azure (OpenID Connect, sin contraseñas)
+        uses: azure/login@v2
         with:
-          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
-          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
-          package: aplicacion.zip
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # La configuración queda aquí, versionada. Lo sensible NO: «secretref:» apunta a un secreto guardado en
+      # Container Apps (Configuración → Secretos), que solo conoce quien lo escribió en el portal.
+      - name: Publicar la revisión nueva en Container Apps
+        run: |
+          az containerapp update --name "${{ vars.AZURE_CONTAINERAPP_NAME }}" \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --image "$IMAGEN" \
+            --cpu 0.5 --memory 1.0Gi \
+            --set-env-vars \
+              SECRET_KEY=secretref:secret-key \
+              DB_PASSWORD=secretref:db-password \
+              DB_USER=secretref:db-user \
+              EMAIL_HOST_PASSWORD=secretref:email-password \
+              EMAIL_HOST_USER=secretref:email-user \
+              DEFAULT_FROM_EMAIL=secretref:email-from \
+              DEBUG=False HTTPS=True \
+              DB_HOST=aceros-aza.postgres.database.azure.com DB_NAME=aceros_aza DB_PORT=5432 \
+              DB_SSLMODE=require DB_CONN_MAX_AGE=60 \
+              EMAIL_HOST=smtp.gmail.com EMAIL_PORT=587 \
+              SESION_MINUTOS=30 \
+            --output none
+          sitio=$(az containerapp show --name "${{ vars.AZURE_CONTAINERAPP_NAME }}" \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --query properties.configuration.ingress.fqdn -o tsv)
+          echo "SITIO=$sitio" >> "$GITHUB_ENV"
+          echo "### Publicado en https://$sitio" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Comprobar que la aplicación responde (/salud/)
         run: |
           for intento in $(seq 1 30); do
-            codigo=$(curl -s -o /dev/null -w "%{http_code}" "https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net/salud/") || true
+            codigo=$(curl -s -o /dev/null -w "%{http_code}" "https://$SITIO/salud/") || true
             echo "Intento $intento: $codigo"
             [ "$codigo" = "200" ] && exit 0
             sleep 10

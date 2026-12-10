@@ -1,6 +1,6 @@
 """Envía un correo de prueba con la configuración actual (CU-02: verificar el SMTP de punta a punta).
 
-Uso, en la terminal donde corre la aplicación (en Azure: consola SSH de App Service):
+Uso, en la terminal donde corre la aplicación (en Azure: Container Apps → Consola):
 
     python manage.py probar_correo destino@ejemplo.cl
 
@@ -51,7 +51,7 @@ class Command(BaseCommand):
                               f"remitente {settings.DEFAULT_FROM_EMAIL}.")
             problemas = problemas_de_configuracion(opciones_smtp, settings.DEFAULT_FROM_EMAIL)
             if problemas:
-                raise CommandError("Revisa el .env (o la configuración de App Service):\n- " + "\n- ".join(problemas))
+                raise CommandError("Revisa el .env (o las variables de Container Apps):\n- " + "\n- ".join(problemas))
         else:
             self.stdout.write(self.style.WARNING(
                 "EMAIL_HOST no está definido: el correo se mostrará en esta consola y NO llegará al destino."))

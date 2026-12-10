@@ -1,0 +1,30 @@
+# Lo que no entra en la imagen de producción.
+# Secretos: nunca dentro de la imagen; Azure los entrega como variables de entorno.
+.env
+.env.*
+COMMIT
+
+# Historial, CI y herramientas de desarrollo
+.git
+.github
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.vscode
+.idea
+
+# Pruebas, carga, documentación y datos locales
+tests
+carga
+docs
+*.md
+staticfiles
+db.sqlite3
+cola_simulador*.sqlite3
+requirements-dev.txt
+requirements-e2e.txt
+requirements-carga.txt
+pytest.ini

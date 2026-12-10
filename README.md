@@ -14,7 +14,7 @@ Equipo: Gustavo Quezada, Tomás Zúñiga y Miguel Celis.
 - [Sistema de captura (simulador)](#sistema-de-captura-simulador)
 - [Pruebas y calidad](#pruebas-y-calidad)
 - [Base de datos en Azure](#base-de-datos-en-azure)
-- [Despliegue en Azure App Service](#despliegue-en-azure-app-service)
+- [Despliegue en Azure Container Apps](#despliegue-en-azure-container-apps)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Documentación](#documentación)
 - [Flujo de trabajo con Git](#flujo-de-trabajo-con-git)
@@ -124,16 +124,19 @@ $env:ARCHIVO_ENV = ".env.nube"
 python manage.py migrate
 ```
 
-## Despliegue en Azure App Service
+## Despliegue en Azure Container Apps
 
-La aplicación se publica sola en App Service (Linux, Python 3.13, plan B1) cada vez que el CI de `main` termina
-en verde (workflow [`despliegue.yml`](.github/workflows/despliegue.yml)). Al arrancar, [`startup.sh`](startup.sh)
-aplica las migraciones e inicia Gunicorn; WhiteNoise entrega los archivos estáticos. La puesta en marcha paso a
-paso está en [`docs/despliegue_azure.md`](docs/despliegue_azure.md).
+La aplicación se publica sola como contenedor en Azure Container Apps (plan de consumo, Canada Central) cada vez
+que el CI de `main` termina en verde (workflow [`despliegue.yml`](.github/workflows/despliegue.yml)): construye la
+imagen del [`Dockerfile`](Dockerfile), la sube a ghcr.io y crea una revisión nueva. Al arrancar,
+[`startup.sh`](startup.sh) aplica las migraciones e inicia Gunicorn; WhiteNoise entrega los archivos estáticos.
+App Service (propuesto en la ES2) no está disponible: Azure for Students tiene cuota 0. La puesta en marcha paso a
+paso y el porqué están en [`docs/despliegue_azure.md`](docs/despliegue_azure.md).
 
 | Archivo | Para qué |
 |---|---|
-| `requirements.txt` | Lo que instala Azure: solo la aplicación |
+| `requirements.txt` | Lo que lleva la imagen de producción: solo la aplicación |
+| `Dockerfile`, `.dockerignore` | Imagen de producción (sin pruebas, documentos ni secretos; usuario sin privilegios) |
 | `requirements-dev.txt` | Desarrollo y CI: la aplicación más pytest, ruff, bandit y pip-audit |
 | `requirements-e2e.txt` | Pruebas de punta a punta (Playwright) |
 | `requirements-carga.txt` | Pruebas de carga (Locust, ver [`docs/carga.md`](docs/carga.md)) |

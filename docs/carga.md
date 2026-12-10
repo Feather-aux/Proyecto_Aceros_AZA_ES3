@@ -24,7 +24,7 @@ refresco de la pantalla (2 s).
 ## Cómo ejecutarla
 
 1. Instalar Locust (no va a producción): `pip install -r requirements-carga.txt`.
-2. Preparar la base **una vez** (en Azure: consola SSH de App Service o una terminal con `ARCHIVO_ENV=.env.nube`):
+2. Preparar la base **una vez** (en Azure: consola de Container Apps o una terminal con `ARCHIVO_ENV=.env.nube`):
 
    ```powershell
    $env:CARGA_CLAVE = "<clave larga solo para estas cuentas>"
@@ -36,12 +36,12 @@ refresco de la pantalla (2 s).
 3. Ejecutar (desde la carpeta del proyecto, con las variables definidas):
 
    ```powershell
-   locust -f carga/locustfile.py --host https://<app>.azurewebsites.net --headless -u 50 -r 5 -t 5m `
+   locust -f carga/locustfile.py --host https://aceros-aza.blackbeach-0c5f7d78.canadacentral.azurecontainerapps.io --headless -u 50 -r 5 -t 5m `
           --csv carga/resultados/azure_50 --html carga/resultados/azure_50.html
    ```
 
    Escenarios sugeridos: 10, 50 y 100 usuarios (carga normal, alta y estrés). Para el estrés, subir `-u` hasta
-   que aparezcan errores o el p95 supere 1 s: ese es el límite del plan B1 de App Service.
+   que aparezcan errores o el p95 supere 1 s: ese es el límite con 0,5 vCPU y 1 GiB por réplica (Container Apps).
 4. Los resultados quedan en `carga/resultados/` (Git los ignora). Para el informe, adjuntar el HTML.
 
 ## Corrida de verificación local (7-12-2026)

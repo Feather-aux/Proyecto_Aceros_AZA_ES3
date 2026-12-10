@@ -1,6 +1,6 @@
 """Ruta de salud: ¿la aplicación responde y llega a la base de datos? (Hoja de ruta M0 · RNF-11)
 
-Azure App Service la consulta cada minuto (Health check). Si responde algo distinto de 200 a 299
+Azure y el workflow de despliegue la consultan (Health check). Si responde algo distinto de 200 a 299
 varias veces seguidas, Azure da la instancia por enferma, deja de enviarle usuarios y la reinicia.
 Por eso responde 200 solo si la base de datos contesta, y 503 si no.
 
