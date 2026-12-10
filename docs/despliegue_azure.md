@@ -141,6 +141,22 @@ imagen (trabajo `imagen`), así que un `Dockerfile` roto se detecta antes de pub
 | 7 | Pie de página y «Acerca de» | Muestran la versión y el commit desplegado |
 | 8 | Actions → Despliegue | Último despliegue en verde |
 
+## 8. Acceso del equipo
+
+La aplicación se despliega una sola vez (suscripción de Gustavo) y sirve para todo el equipo; nadie repite esta guía.
+
+| Para qué | Qué necesita | Quién lo entrega |
+|---|---|---|
+| Usar la aplicación | La URL y una **cuenta propia** (Administrador, Supervisor u Operador) | Un Administrador, desde Usuarios |
+| Cambiar el código | Nada nuevo: rama → PR → CI → integración. Integrar a `main` es publicar en producción | — |
+| Ver u operar Azure | Rol en `rg-aceros-aza` → **Control de acceso (IAM) → Agregar asignación de roles**: **Lector** (solo ver) o **Colaborador** (administrar, incluido detener o borrar) | Gustavo |
+| Simulador contra la nube | Un token de ingesta por persona: `python manage.py crear_token_ingesta "Simulador <nombre>"` | Quien tenga acceso a la consola |
+| Base desde el PC | IP en el firewall de `acerosaza` y la contraseña de `aza_admin` por gestor de contraseñas (solo respaldo y restauración) | Gustavo |
+
+Una cuenta y un token por persona: las acciones quedan auditadas a nombre de quien las hizo y un token filtrado se
+revoca sin cortar a los demás. Todo lo encendido se cobra del crédito de la suscripción: Colaborador solo para quien
+opere la nube; Lector para el resto.
+
 ## Si algo falla
 
 | Síntoma | Causa probable | Qué hacer |
