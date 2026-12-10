@@ -41,7 +41,7 @@ refresco de la pantalla (2 s).
    ```
 
    Escenarios sugeridos: 10, 50 y 100 usuarios (carga normal, alta y estrés). Para el estrés, subir `-u` hasta
-   que aparezcan errores o el p95 supere 1 s: ese es el límite del plan B1 de App Service.
+   que aparezcan errores o el p95 supere 1 s: ese es el límite con 0,5 vCPU y 1 GiB por réplica (Container Apps).
 4. Los resultados quedan en `carga/resultados/` (Git los ignora). Para el informe, adjuntar el HTML.
 
 ## Corrida de verificación local (7-12-2026)
