@@ -53,7 +53,8 @@ def test_probar_correo_explica_por_que_fallo():
         call_command("probar_correo", "ana@aza.cl")
 
 
-@pytest.mark.parametrize("falla", [smtplib.SMTPAuthenticationError(535, b"no"), TimeoutError("sin respuesta")])
+@pytest.mark.parametrize("falla", [smtplib.SMTPAuthenticationError(535, b"no"), TimeoutError("sin respuesta"),
+                                   UnicodeEncodeError("ascii", "contraseña", 7, 8, "ordinal not in range")])
 def test_si_el_smtp_falla_la_pagina_responde_igual_y_queda_registrado(client, caplog, falla):
     Usuario.objects.create_user("ana@aza.cl", "Zx9qLm2vTb", nombre_completo="Ana Pérez")
 
@@ -65,3 +66,32 @@ def test_si_el_smtp_falla_la_pagina_responde_igual_y_queda_registrado(client, ca
     assert respuesta.url == inexistente.url              # misma respuesta que una cuenta inexistente
     assert "No se pudo enviar el correo de recuperación" in caplog.text
     assert "ana@aza.cl" not in caplog.text               # el registro no expone el correo
+
+
+def _smtp(password="abcdefghijklmnop"):
+    return {"default": {**SMTP["default"], "OPTIONS": {**SMTP["default"]["OPTIONS"], "password": password}}}
+
+
+def test_probar_correo_detecta_una_contrasena_con_enie_sin_mostrarla():
+    """Lo que pasó en la primera prueba real: la contraseña normal de Gmail (con ñ) en vez de una de aplicación."""
+    with (override_settings(MAILERS=_smtp("Montaña-Secreta-1"), DEFAULT_FROM_EMAIL="aza@ejemplo.cl"),
+          mock.patch("usuarios.management.commands.probar_correo.send_mail") as enviar,
+          pytest.raises(CommandError, match="contraseña de aplicación") as error):
+        call_command("probar_correo", "ana@aza.cl")
+    assert "Montaña" not in str(error.value)
+    enviar.assert_not_called()
+
+
+@pytest.mark.parametrize("remitente", ["<la cuenta>", "sin-arroba", ""])
+def test_probar_correo_detecta_un_remitente_invalido(remitente):
+    with (override_settings(MAILERS=_smtp(), DEFAULT_FROM_EMAIL=remitente),
+          pytest.raises(CommandError, match="DEFAULT_FROM_EMAIL no es un correo válido")):
+        call_command("probar_correo", "ana@aza.cl")
+
+
+@pytest.mark.parametrize("remitente", ["aza@ejemplo.cl", "Aceros AZA <aza@ejemplo.cl>"])
+def test_un_remitente_con_o_sin_nombre_es_valido(remitente):
+    with (override_settings(MAILERS=_smtp(), DEFAULT_FROM_EMAIL=remitente),
+          mock.patch("usuarios.management.commands.probar_correo.send_mail") as enviar):
+        call_command("probar_correo", "ana@aza.cl")
+    enviar.assert_called_once()
