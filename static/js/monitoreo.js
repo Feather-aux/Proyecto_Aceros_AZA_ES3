@@ -108,6 +108,7 @@
     texto("hora", d.hora);
     texto("lote", d.lote);
     texto("batch", d.batch);
+    texto("codigo_batch", d.codigo_batch);
     texto("receta", d.receta);
     texto("operador", d.operador);
     texto("limites", d.limites);

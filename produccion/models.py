@@ -142,6 +142,9 @@ class Batch(models.Model):
     lote = models.ForeignKey(Lote, on_delete=models.PROTECT, related_name="batches")
     codigo_externo = models.CharField("código externo", max_length=40)  # el que envía el sistema de captura
     timestamp_gatillo = models.DateTimeField("momento del gatillo")
+    # Robotic Systems: «código que habla», con lote (y su receta y fecha), número de batch, día y hora.
+    numero = models.PositiveIntegerField("n.º de batch en el lote")
+    codigo = models.CharField("código AZA", max_length=60, unique=True)
 
     class Meta:
         db_table = "batch"
@@ -150,6 +153,7 @@ class Batch(models.Model):
         constraints = [
             # RN-05 (parte del lote): el mismo código no se repite dentro de un lote.
             models.UniqueConstraint(fields=["lote", "codigo_externo"], name="uq_batch_lote_codigo"),
+            models.UniqueConstraint(fields=["lote", "numero"], name="uq_batch_lote_numero"),
         ]
 
     def __str__(self):
@@ -157,6 +161,13 @@ class Batch(models.Model):
 
     def save(self, *args, **kwargs):
         self.codigo_externo = self.codigo_externo.strip()  # se respeta tal como lo envía la cámara
+        if not self.numero:  # el siguiente del lote (la ingesta bloquea el lote para que no se repita)
+            ultimo = Batch.objects.filter(lote_id=self.lote_id).aggregate(models.Max("numero"))["numero__max"]
+            self.numero = (ultimo or 0) + 1
+        if not self.codigo:
+            from .codigos import codigo_de_batch
+
+            self.codigo = codigo_de_batch(self.lote.codigo, self.numero, self.timestamp_gatillo)
         super().save(*args, **kwargs)
 
 

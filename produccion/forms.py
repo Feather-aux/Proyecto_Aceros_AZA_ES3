@@ -25,9 +25,11 @@ class FormularioNuevoLote(forms.Form):
     """CU-14 y HU12: el Administrador abre un lote eligiendo una receta habilitada."""
 
     codigo = forms.CharField(
-        label="Código del lote", max_length=30,
+        label="Código del lote", max_length=30, required=False,
+        help_text="Déjalo vacío para que el sistema lo genere con la receta y la fecha, p. ej. R06-20261209-01 "
+                  "(«código que habla», Robotic Systems).",
         widget=forms.TextInput(attrs={
-            "class": "form-control", "autocomplete": "off", "placeholder": "Ej.: L-2026-001",
+            "class": "form-control", "autocomplete": "off", "placeholder": "Automático: RECETA-AAAAMMDD-NN",
         }),
     )
     receta = forms.ModelChoiceField(
@@ -46,6 +48,8 @@ class FormularioNuevoLote(forms.Form):
 
     def clean_codigo(self):
         codigo = self.cleaned_data["codigo"].strip().upper()
+        if not codigo:
+            return ""  # lo genera gestion.crear_lote() con la receta elegida
         # Se compara ya normalizado, igual que Lote.save().
         if Lote.objects.filter(codigo=codigo).exists():
             raise forms.ValidationError("Ya existe un lote con este código.")

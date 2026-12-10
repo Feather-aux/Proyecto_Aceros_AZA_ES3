@@ -36,6 +36,7 @@ def resumen(inspeccion, alerta=None):
         "fecha": capturada.strftime("%d-%m-%Y"),
         "hora": capturada.strftime("%H:%M:%S"),
         "batch": inspeccion.batch.codigo_externo,
+        "codigo_batch": inspeccion.batch.codigo,  # Robotic Systems: «código que habla»
         "lote": inspeccion.batch.lote.codigo,
         "receta": inspeccion.receta.codigo if inspeccion.receta else "Sin receta asociada",
         "limites": (

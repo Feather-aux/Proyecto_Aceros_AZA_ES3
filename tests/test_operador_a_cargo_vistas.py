@@ -82,8 +82,9 @@ def test_el_operador_no_ve_el_filtro_por_operador(client, escenario):
 def test_el_csv_incluye_el_operador_y_respeta_el_filtro(supervision, escenario):
     respuesta = supervision.get("/reportes/exportar/csv/", {"operador": escenario["benito"].pk})
     filas = list(csv.reader(io.StringIO(respuesta.content.decode("utf-8-sig")), delimiter=";"))
-    assert filas[0] == ENCABEZADOS and filas[0][-1] == "Operador a cargo"
-    assert [fila[-1] for fila in filas[1:]] == ["Benito Soto"]
+    columna = ENCABEZADOS.index("Operador a cargo")   # Robotic Systems agregó el código AZA al final
+    assert filas[0] == ENCABEZADOS
+    assert [fila[columna] for fila in filas[1:]] == ["Benito Soto"]
 
 
 def test_la_trazabilidad_nombra_al_operador_de_cada_inspeccion(supervision, escenario):
