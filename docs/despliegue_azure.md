@@ -59,8 +59,14 @@ La imagen queda privada en GitHub Container Registry. Container Apps necesita un
 
 1. GitHub → foto de perfil → **Settings → Developer settings → Personal access tokens → Tokens (classic) →
    Generate new token (classic)**. Nombre `aceros-aza-ghcr`, vencimiento 90 días, permiso **solo** `read:packages`.
-2. En Azure → aplicación `aceros-aza` → **Configuración → Registros → + Agregar**: servidor `ghcr.io`,
-   usuario = el de GitHub, contraseña = el token. **Guardar**. El token no se copia en ninguna otra parte.
+2. En Azure → aplicación `aceros-aza` → **Aplicación → Contenedores → Editar e implementar** → marcar el
+   contenedor → **Editar**. Origen de imagen **Docker Hub u otros registros**, tipo **Privado**, servidor `ghcr.io`,
+   usuario `Feather-aux`, contraseña = el token, imagen `feather-aux/proyecto_aceros_aza_es3:primera`.
+   **Guardar → Crear**. Esa revisión falla («image not found») porque la imagen aún no existe; lo que importa es
+   que el registro queda guardado. El primer despliegue (paso 6) sube la imagen real. El token no se copia en
+   ninguna otra parte.
+
+   Ojo: «Supervisión → Registros» es la traducción de *Logs* (Azure Monitor), no el registro de imágenes.
 
 ## 4. Inicio de sesión de GitHub en Azure sin contraseñas (OpenID Connect)
 
