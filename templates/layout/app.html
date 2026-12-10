@@ -39,8 +39,8 @@ el bloque «ancho»: style="max-width: 36rem;" (limita el contenido, no el pie).
       {% block pagina %}{% endblock %}
     </div>
     <footer class="aza-pie">
-      <span>Aceros AZA · Monitoreo y trazabilidad del trefilado · Proyecto Integrado ES3</span>
-      <span>Zona horaria: America/Santiago</span>
+      <span>Aceros AZA · {{ app_nombre }} · Zona horaria: America/Santiago</span>
+      {% include "layout/_autoria.html" %}
     </footer>
   </main>
 </div>

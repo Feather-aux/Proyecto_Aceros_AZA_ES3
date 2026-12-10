@@ -252,5 +252,6 @@ def test_la_consulta_no_crece_con_la_cantidad_de_eventos(client, admin, django_a
     for i in range(20):
         registrar(admin, AccionAuditoria.CREACION, "usuario", i)
     client.force_login(admin)
-    with django_assert_max_num_queries(10):
+    # 11 = 10 de la página + 1 COUNT fijo de la insignia «cuentas bloqueadas» del menú (Robotic Systems).
+    with django_assert_max_num_queries(11):
         client.get(LISTA)

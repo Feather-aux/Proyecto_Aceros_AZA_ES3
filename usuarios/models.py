@@ -220,3 +220,34 @@ class PoliticaAcceso(models.Model):
             },
         )
         return politica
+
+
+class EventoAcceso(models.Model):
+    """Intentos fallidos y bloqueos de cuentas (retroalimentación escrita de Robotic Systems).
+
+    Se guardan aparte de la bitácora de auditoría porque muchos no tienen autor conocido: un intento con un
+    correo que no existe no corresponde a ninguna cuenta. Solo se agregan filas; nunca se editan.
+    Alimentan la pantalla «Seguridad de acceso» del Supervisor y los avisos por correo.
+    """
+
+    FALLIDO = "Intento fallido"
+    BLOQUEO = "Cuenta bloqueada"
+    TIPOS = [(FALLIDO, FALLIDO), (BLOQUEO, BLOQUEO)]
+
+    id = models.BigAutoField(primary_key=True)
+    tipo = models.CharField(max_length=20, choices=TIPOS)
+    usuario = models.ForeignKey(Usuario, on_delete=models.PROTECT, null=True, blank=True,
+                                related_name="eventos_acceso")  # None: correo que no existe
+    correo = models.CharField("correo escrito", max_length=254)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    detalle = models.CharField(max_length=120, blank=True)
+    creado_en = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        db_table = "evento_acceso"
+        ordering = ["-creado_en"]
+        verbose_name = "evento de acceso"
+        verbose_name_plural = "eventos de acceso"
+
+    def __str__(self):
+        return f"{self.tipo} · {self.correo} · {self.creado_en:%d-%m-%Y %H:%M}"

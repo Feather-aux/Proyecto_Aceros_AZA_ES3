@@ -72,6 +72,9 @@ MATRIZ = {
     "asignar_contrasena": ("GET", SOLO_ADMIN, "usuario"),
     "politica_acceso": ("GET", SOLO_ADMIN, None),
     "politica_usuario": ("GET", SOLO_ADMIN, "usuario"),
+    "seguridad_acceso": ("GET", SUPERVISION, None),          # Robotic Systems: avisos y desbloqueo rápido
+    "desbloquear_usuario": ("POST", SUPERVISION, "usuario"),
+    "acerca": ("GET", PUBLICA, None),                         # Robotic Systems: versión y autoría
     "recetas:lista": ("GET", SOLO_ADMIN, None),
     "recetas:crear": ("GET", SOLO_ADMIN, None),
     "recetas:editar": ("GET", SOLO_ADMIN, "receta"),

@@ -19,17 +19,19 @@ from auditoria.servicios import AccionAuditoria, instantanea, registrar
 
 from .models import EstadoReceta, Receta
 
-CAMPOS_AUDITADOS = ["codigo", "espesor_mm", "materialidad", "limite_min", "limite_max", "estado"]
-CAMPOS_EDITABLES = ["espesor_mm", "materialidad", "limite_min", "limite_max"]
+CAMPOS_AUDITADOS = ["codigo", "espesor_mm", "materialidad", "limite_min", "limite_max", "angulo_ideal",
+                    "rendimiento_km", "estado"]
+CAMPOS_EDITABLES = ["espesor_mm", "materialidad", "limite_min", "limite_max", "angulo_ideal", "rendimiento_km"]
 
 
-def crear_receta(codigo, espesor_mm, materialidad, limite_min, limite_max, habilitada, por, request=None):
+def crear_receta(codigo, espesor_mm, materialidad, limite_min, limite_max, habilitada, por, request=None,
+                 angulo_ideal=None, rendimiento_km=None):
     """Registra una receta nueva, habilitada o no, y deja el evento «Creación» en la bitácora."""
     nombre_estado = EstadoReceta.HABILITADA if habilitada else EstadoReceta.DESHABILITADA
     with transaction.atomic():
         receta = Receta.objects.create(
             codigo=codigo, espesor_mm=espesor_mm, materialidad=materialidad,
-            limite_min=limite_min, limite_max=limite_max,
+            limite_min=limite_min, limite_max=limite_max, angulo_ideal=angulo_ideal, rendimiento_km=rendimiento_km,
             estado=EstadoReceta.objects.get(nombre=nombre_estado),
         )
         receta.refresh_from_db()  # la foto debe mostrar lo guardado: 6 → 6.00

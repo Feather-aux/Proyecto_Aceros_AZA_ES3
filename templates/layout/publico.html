@@ -22,6 +22,7 @@ Cada página escribe en el bloque «tarjeta».
     <div class="aza-acceso-tarjeta">
       {% block tarjeta %}{% endblock %}
       <p class="aza-acceso-pie">Acceso solo para personal autorizado de Aceros AZA. Las acciones quedan registradas.</p>
+      <p class="aza-acceso-pie small">{% include "layout/_autoria.html" %}</p>
     </div>
   </main>
 </div>

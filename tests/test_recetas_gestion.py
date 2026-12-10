@@ -11,7 +11,7 @@ Grupos:
 from decimal import Decimal
 
 import pytest
-from django.db import connection
+from django.db import IntegrityError, connection
 from django.test.utils import CaptureQueriesContext
 
 from auditoria.models import AccionAuditoria, EventoAuditoria
@@ -25,7 +25,9 @@ pytestmark = pytest.mark.django_db
 LISTA = "/recetas/"
 NUEVA = "/recetas/nueva/"
 DATOS = {"codigo": "r-06", "espesor_mm": "6", "materialidad": " sae  1008 ",
-         "limite_min": "170", "limite_max": "190", "habilitada": "on"}
+         "limite_min": "170", "limite_max": "190", "angulo_ideal": "180", "rendimiento_km": "7.5",
+         "habilitada": "on"}
+EXTRA = {"angulo_ideal": "180", "rendimiento_km": "7.5"}  # campos que pidió Robotic Systems (9-12-2026)
 
 
 def crear_usuario(rol=Rol.OPERADOR):
@@ -35,7 +37,7 @@ def crear_usuario(rol=Rol.OPERADOR):
 
 def crear_receta(codigo="R-06", **extra):
     datos = {"espesor_mm": Decimal(6), "materialidad": "SAE 1008",
-             "limite_min": Decimal(170), "limite_max": Decimal(190)} | extra
+             "limite_min": Decimal(170), "limite_max": Decimal(190), "rendimiento_km": Decimal("7.5")} | extra
     return Receta.objects.create(codigo=codigo, **datos)
 
 
@@ -146,7 +148,8 @@ def test_no_se_repite_un_codigo_aunque_cambien_las_mayusculas(cliente_admin):
 def test_los_campos_obligatorios_se_validan(cliente_admin):
     respuesta = cliente_admin.post(NUEVA, {})
     errores = respuesta.context["formulario"].errors
-    assert set(errores) == {"codigo", "espesor_mm", "materialidad", "limite_min", "limite_max"}
+    assert set(errores) == {"codigo", "espesor_mm", "materialidad", "limite_min", "limite_max",
+                            "angulo_ideal", "rendimiento_km"}
 
 
 # ---------- Editar (CP-20) ----------
@@ -155,7 +158,7 @@ def test_editar_los_limites_queda_auditado_solo_con_lo_que_cambio(cliente_admin,
     """CP-20: «Modificar una receta como Administrador» deja el evento en la bitácora."""
     receta = crear_receta()
     respuesta = cliente_admin.post(f"/recetas/{receta.pk}/editar/", {
-        "espesor_mm": "6", "materialidad": "SAE 1008", "limite_min": "172.5", "limite_max": "190"})
+        "espesor_mm": "6", "materialidad": "SAE 1008", "limite_min": "172.5", "limite_max": "190", **EXTRA})
     assert respuesta.status_code == 302
     receta.refresh_from_db()
     assert receta.limite_min == Decimal("172.50")
@@ -169,7 +172,8 @@ def test_editar_los_limites_queda_auditado_solo_con_lo_que_cambio(cliente_admin,
 def test_guardar_sin_cambios_no_deja_evento(cliente_admin):
     receta = crear_receta()
     cliente_admin.post(f"/recetas/{receta.pk}/editar/", {
-        "espesor_mm": "6.00", "materialidad": "sae 1008", "limite_min": "170", "limite_max": "190.0"})
+        "espesor_mm": "6.00", "materialidad": "sae 1008", "limite_min": "170", "limite_max": "190.0",
+        "angulo_ideal": "180.00", "rendimiento_km": "7.50"})
     assert not eventos(AccionAuditoria.MODIFICACION).exists()
 
 
@@ -185,17 +189,58 @@ def test_el_formulario_de_edicion_trae_los_datos_y_no_el_codigo(cliente_admin):
 def test_un_post_con_codigo_no_cambia_el_codigo(cliente_admin):
     receta = crear_receta("R-06")
     cliente_admin.post(f"/recetas/{receta.pk}/editar/", {
-        "codigo": "R-99", "espesor_mm": "6", "materialidad": "SAE 1008", "limite_min": "170", "limite_max": "190"})
+        "codigo": "R-99", "espesor_mm": "6", "materialidad": "SAE 1008", "limite_min": "170", "limite_max": "190",
+        **EXTRA})
     assert Receta.objects.get(pk=receta.pk).codigo == "R-06"
 
 
 def test_rn01_tambien_se_valida_al_editar(cliente_admin):
     receta = crear_receta()
     respuesta = cliente_admin.post(f"/recetas/{receta.pk}/editar/", {
-        "espesor_mm": "6", "materialidad": "SAE 1008", "limite_min": "195", "limite_max": "190"})
+        "espesor_mm": "6", "materialidad": "SAE 1008", "limite_min": "195", "limite_max": "190", **EXTRA})
     assert "limite_min" in respuesta.context["formulario"].errors
     receta.refresh_from_db()
     assert receta.limite_min == 170
+
+
+# ---------- Ángulo ideal y rendimiento (Robotic Systems, 9-12-2026) ----------
+
+def test_la_receta_guarda_angulo_ideal_y_rendimiento(cliente_admin):
+    cliente_admin.post(NUEVA, DATOS | {"angulo_ideal": "178.5", "rendimiento_km": "8"})
+    receta = Receta.objects.get()
+    assert (receta.angulo_ideal, receta.rendimiento_km) == (Decimal("178.50"), Decimal("8.00"))
+    assert eventos(AccionAuditoria.CREACION).get().valor_nuevo["angulo_ideal"] == "178.50"
+
+
+@pytest.mark.parametrize("ideal", ["169.99", "190.01"])
+def test_el_angulo_ideal_debe_quedar_dentro_de_los_limites(cliente_admin, ideal):
+    respuesta = cliente_admin.post(NUEVA, DATOS | {"angulo_ideal": ideal})
+    assert respuesta.context["formulario"].errors["angulo_ideal"] == [
+        "El ángulo ideal debe estar entre el límite mínimo y el máximo."]
+    assert not Receta.objects.exists()
+
+
+@pytest.mark.parametrize("campo", ["angulo_ideal", "rendimiento_km"])
+def test_ambos_campos_son_obligatorios_en_el_formulario(cliente_admin, campo):
+    respuesta = cliente_admin.post(NUEVA, {k: v for k, v in DATOS.items() if k != campo})
+    assert campo in respuesta.context["formulario"].errors
+
+
+def test_sin_angulo_ideal_el_modelo_usa_el_centro_del_rango():
+    assert Receta.objects.create(codigo="R-08", espesor_mm=8, materialidad="SAE 1010",
+                                 limite_min=Decimal("160"), limite_max=Decimal("185")).angulo_ideal == Decimal("172.50")
+
+
+def test_la_base_rechaza_un_angulo_ideal_fuera_de_los_limites():
+    receta = crear_receta()
+    with pytest.raises(IntegrityError):
+        Receta.objects.filter(pk=receta.pk).update(angulo_ideal=Decimal("200"))
+
+
+def test_el_listado_muestra_ideal_y_rendimiento(cliente_admin):
+    crear_receta(angulo_ideal=Decimal("181"))
+    html = cliente_admin.get(LISTA).content.decode()
+    assert "km / palanquilla" in html and "181,00" in html and "7,50" in html
 
 
 # ---------- Habilitar y deshabilitar (RN-03) ----------

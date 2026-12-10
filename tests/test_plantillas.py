@@ -45,7 +45,8 @@ def test_el_mensaje_aparece_una_sola_vez(cliente_admin):
     """Antes cada lista tenía su propio bloque de mensajes; ahora lo pone solo el marco."""
     respuesta = cliente_admin.post("/recetas/nueva/", {
         "codigo": "R-08", "espesor_mm": "8", "materialidad": "SAE 1010",
-        "limite_min": "160", "limite_max": "185", "habilitada": "on",
+        "limite_min": "160", "limite_max": "185", "angulo_ideal": "172.5", "rendimiento_km": "6",
+        "habilitada": "on",
     }, follow=True)
     texto = respuesta.content.decode()
     assert texto.count("Receta R-08 creada.") == 1

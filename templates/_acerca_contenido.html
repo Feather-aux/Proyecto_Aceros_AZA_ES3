@@ -1,0 +1,31 @@
+<h1 class="h3">Acerca de</h1>
+<p class="lead mb-4">{{ app_nombre }} para Aceros AZA.</p>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="card h-100"><div class="card-body">
+      <h2 class="h6 text-uppercase text-muted">Versión</h2>
+      <p class="fs-4 fw-semibold mb-1">{{ app_version }}</p>
+      <p class="small text-muted mb-0">{% if app_commit %}Commit {{ app_commit }} · {% endif %}Zona horaria America/Santiago</p>
+    </div></div>
+  </div>
+  <div class="col-md-6">
+    <div class="card h-100"><div class="card-body">
+      <h2 class="h6 text-uppercase text-muted">Elaborado por</h2>
+      <ul class="list-unstyled mb-1">{% for integrante in app_equipo %}<li>{{ integrante }}</li>{% endfor %}</ul>
+      <p class="small text-muted mb-0">Proyecto Integrado · Ingeniería en Informática · INACAP Sede Santiago Centro · 2026</p>
+    </div></div>
+  </div>
+</div>
+
+<h2 class="h5">Cliente y contraparte</h2>
+<p>Desarrollado para <strong>Aceros AZA</strong> como solución web del Desafío API2, con <strong>Robotic Systems Chile</strong>
+  como contraparte técnica del dispositivo de inspección angular (cámara de alta velocidad y procesamiento en NVIDIA Jetson).</p>
+
+<h2 class="h5">Qué hace</h2>
+<p>Recibe por API el ángulo de salida de la cabeza del alambrón de cada batch, lo evalúa contra la receta del lote,
+  lo muestra al operador en tiempo real y conserva su trazabilidad completa: lote, batch, receta, operador a cargo,
+  alertas y auditoría.</p>
+
+<h2 class="h5">Tecnologías</h2>
+<ul>{% for nombre, uso in tecnologias %}<li><strong>{{ nombre }}</strong>: {{ uso }}.</li>{% endfor %}</ul>

@@ -136,6 +136,8 @@ def test_el_administrador_crea_una_receta_y_abre_un_lote_con_ella(page, live_ser
     page.get_by_label("Materialidad").fill("SAE 1010")
     page.get_by_label("Límite mínimo (°)").fill("160")
     page.get_by_label("Límite máximo (°)").fill("185")
+    page.get_by_label("Ángulo ideal de salida (°)").fill("172.5")
+    page.get_by_label("Rendimiento (km por palanquilla)").fill("6")
     page.get_by_role("button", name="Crear receta").click()
     expect(page.get_by_text("R-08").first).to_be_visible()
 
